@@ -1,6 +1,9 @@
 # Lecteur HPlayer2 (RastaOS 7.5.1) — documentation technique
 
-> **v3, 17/12/2026** — pour un coordinateur technique, pas un développeur (PDF, `render.py`).
+> **v4, 17/12/2026** — pour un coordinateur technique, pas un développeur (PDF, `render.py`).
+> v4 : cadence automatique (`auto-refresh` actif par défaut, §5) et page en https sur `:443` (§6),
+> tels que l'image 7.5.1 les livre (HPlayer2 tag `rastaos-7.5.1` : `3225f82`, `330116c`, `fb91477`,
+> pas encore sur master).
 > v3 : la page web `:80` supprime, renomme et télécharge chaque média (§4, vérifié dans Chromium
 > sur la page du profil `biennale`, HPlayer2 `master@ff443ce`).
 > Sources : HPlayer2 `master@4ad8c88` (`profiles/biennale.py`, `core/engine/bootconf.py`,
@@ -97,9 +100,12 @@ signalée et ignorée, un fichier mal formé est lu comme absent.
 - **Veille de jour** : toutes les 60 s à partir de +180 s ; renégocie seulement quand un écran
   disparu revient. **Ne relance jamais le lecteur.** Plafonds : pas deux fois en 90 s, 3 fois
   par 10 min, 20 fois par démarrage — au-delà, c'est un problème matériel.
-- **Fréquence de l'écran et cadence du média** : l'écran doit rafraîchir à un multiple de la cadence
-  du média, sinon l'image saccade. Média à 50 i/s → **CEA 31** (1080p 50 Hz), une image par
-  rafraîchissement (LACROIX, sept. 2026). Changer de mode : `/boot/config.txt`, bloc `[pi3]`.
+- **Cadence automatique** (`auto-refresh`, **actif par défaut depuis 7.5.1**) : à la première
+  lecture d'un média, l'écran bascule à chaud sur un multiple de sa cadence (25/50 i/s → **CEA 31**,
+  50 Hz ; 30/60 → CEA 16 ; 24 → CEA 32 si l'écran l'annonce), puis le média est relu : 1 à 2 s de
+  noir. **Display › auto-refresh** : `0` fixe · `1` relecture (défaut) · `2` relance (~5 s). Cadences
+  mêlées = une bascule à chaque changement. En synchro, la synchro rattrape la bascule. Le réglage
+  enregistré d'une carte l'emporte ; mode de base (et `0`) : `/boot/config.txt`, bloc `[pi3]`.
 - Écran récalcitrant : essayer le mode à chaud (`tvservice -e "CEA 4 HDMI"`), lire ce qu'il
   annonce (`tvservice -m CEA`) avant de changer de mode ; un petit moniteur (DVI) veut `hdmi_drive=1`.
 - **Piège** : le panneau **DISPLAY** de la webconf ne connaît que les modes « PC » (DMT) et n'écrit
@@ -115,7 +121,9 @@ signalée et ignorée, un fichier mal formé est lu comme absent.
   dossier est écarté (déplacé, jamais effacé) ; une clé USB ne fait qu'ajouter.
 - **eth0** : DHCP qui ne renonce jamais (un serveur DHCP revenu plus tard est repris sans
   redémarrage) + adresse IPv6 lien-local toujours joignable depuis un portable en direct.
-- Pages : lecteur `:80`, webconf `:4038` (panneaux NAME, WIFI, DISPLAY, SYNC).
+- Pages : lecteur `:80`, et `:443` (certificat auto-signé par carte, `/data/var/hplayer2-tls`) ;
+  webconf `:4038`, http seul (NAME, WIFI, DISPLAY, SYNC), dans la page par **Settings** (en https :
+  un lien).
 
 ## 7. Synchronisation
 
