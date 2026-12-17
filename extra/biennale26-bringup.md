@@ -89,9 +89,12 @@ pattern left out.
 
 ## Phase A — radar trigger (player 1, solo)
 
-Media: ONLY `1_piece.mp4` (faithful dispositif C) → expected idle state is
-silence. With the Atom desk rig, first set in `/data/hplayer2-biennale.cfg`:
-`"radar-filter": "M5 Serial|0403:6001"` (production C3 needs nothing).
+Since 7.5.1 the radar is opt-in: `[interfaces] radar = yes` in `/boot/hplayer2.conf`.
+Media: ONLY `oneshot/1_piece.mp4` (faithful dispositif C) → expected idle state is
+silence. The interface takes the production C3's own USB (`USB JTAG|303a:1001`) and
+nothing else (hplayer2#t-110). With the Atom desk rig, or a box on a CP210x/CH343 board,
+first set in `/data/hplayer2-biennale.cfg`: `"radar-filter": "M5 Serial|0403:6001"`
+(that board's bridge). DMX is opt-in the same way: `[interfaces] dmx = yes`.
 
 | # | Action | Expect |
 |---|--------|--------|

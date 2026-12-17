@@ -553,11 +553,12 @@ def radar_schedule_logs(ev, *args):
 	hplayer.interface('http2').send('logs', [ev] + list(args))
 
 # ─── DMX conduite (biennale-2026-module-dmx) ─────────────────────────────────
-# Self-activating like the radar: the interface always scans USB for a cheap
-# FTDI->DMX adapter; with none plugged it just idles. When present it drives DMX
-# from the sidecar conduite of the media currently playing (vague.mp4 -> vague.dmx),
+# OFF unless /boot/hplayer2.conf [interfaces] dmx = yes (RastaOS 7.5.1): its USB scan takes any
+# FT232 as a DMX output, which a card reused for another show must not do to that show's own
+# FTDI board. Loaded, it scans USB for a cheap FTDI->DMX adapter and idles with none; with one
+# it drives DMX from the sidecar conduite of the media currently playing (vague.mp4 -> vague.dmx),
 # evaluated against the player's wall-synced clock, so DMX follows loops/seeks/sync.
-dmx = hplayer.addInterface('dmx')
+dmx = hplayer.addInterface('dmx') if BOOTCONF.interface('dmx', False) else None
 
 # ─── NOWDE ESP-NOW sync (biennale-2026-module-radar, lot 2: the 6 outdoor players) ──
 # Self-activating like the radar: the interface idles until a "Nowde - XXXXXX" USB-MIDI

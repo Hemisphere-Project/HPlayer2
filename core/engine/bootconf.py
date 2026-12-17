@@ -27,7 +27,7 @@ re-roled by editing /boot, never by shipping code.
     teleco2 = no
     nowde   = no
     radar   = no                ; proximity one-shots (biennale: default no)
-    dmx     = yes               ; DMX conduite on an FTDI adapter
+    dmx     = no                ; DMX conduite on an FTDI adapter (biennale: default no)
 
     [nowde]
     link   = auto               ; auto | midi | serial: how the player reaches its node

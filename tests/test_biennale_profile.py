@@ -352,3 +352,19 @@ def test_a_radar_card_with_only_its_pieces_stays_silent_mire_or_not(card):
 
     assert 'radar' in c.stubs
     assert c.played == []
+
+
+# --- radar and DMX grab USB serial gear only when /boot asks (T6) -------------------------------
+
+def test_a_fresh_card_loads_neither_radar_nor_dmx_but_nowde(card):
+    c = card(['clip.mp4'])
+
+    assert 'radar' not in c.stubs and 'dmx' not in c.stubs
+    assert 'nowde' in c.stubs and 'http2' in c.stubs
+
+
+def test_the_conf_turns_radar_and_dmx_on(card):
+    c = card(['clip.mp4'], conf='[interfaces]\nradar = yes\ndmx = yes\n')
+
+    assert 'radar' in c.stubs and 'dmx' in c.stubs
+    assert c.hplayer.interface('radar') is c.ns['radar']
