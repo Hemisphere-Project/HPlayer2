@@ -7,7 +7,11 @@ except ImportError:
     Pilmoji = None
 from PIL import Image, ImageDraw, ImageFont
 from ..module import Module
-import os, sys
+import os
+
+# repo root (/opt/HPlayer2 on a player), from this file rather than sys.argv[0]: the font must
+# be found however the process was started (the launcher, a desk script, pytest)
+_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 class ImGen(Module):
     def __init__(self, hplayer):
@@ -23,27 +27,31 @@ class ImGen(Module):
         text = bytes.fromhex(text).decode('utf-16-be')
       
       width, height = 1920, 1080
-      
-      # Find appropriate Font size
-      #
-      img_fraction = 0.80 # portion of image width you want text width to be
-      fontsize = 1
-      basepath = os.path.dirname(sys.argv[0])
-      while True:  # iterate until the text size is just larger than the criteria
-        # font = ImageFont.truetype('/usr/share/fonts/TTF/Roboto-Black.ttf', fontsize)
-        # font = ImageFont.truetype(basepath+'/extra/Symbola.ttf', fontsize)
-        font = ImageFont.truetype(basepath+'/extra/OpenSansEmoji.ttf', fontsize)
-        if font.getsize(text)[0] >= img_fraction*width or font.getsize(text)[1] > img_fraction*height: break
-        fontsize += 1
-      
-      # font = ImageFont.truetype('/usr/share/fonts/noto/NotoColorEmoji.ttf', 109)
-      
+
       img = Image.new('RGB', (width, height), color = (0, 0, 0))
       d = ImageDraw.Draw(img)
-      
-      w, h = d.textsize(text, font=font)
-      pos = (int((width-w)/2), int((height-h)/2))
-      # w, h = 10, 10
+
+      # Find appropriate Font size
+      #
+      # Measured with textbbox: font.getsize() / draw.textsize() were removed in Pillow 10, so
+      # this raised on every uv-built player before drawing anything (hplayer2#t-124).
+      # textbbox also measures a multi-line SMS as the block it is drawn as.
+      img_fraction = 0.80 # portion of image width you want text width to be
+      fontpath = os.path.join(_REPO, 'extra', 'OpenSansEmoji.ttf')
+      fontsize = 1
+      while fontsize < height:  # iterate until the text size is just larger than the criteria
+        # (bounded: an empty or blank text never reaches it)
+        # font = ImageFont.truetype('/usr/share/fonts/TTF/Roboto-Black.ttf', fontsize)
+        # font = ImageFont.truetype(_REPO+'/extra/Symbola.ttf', fontsize)
+        font = ImageFont.truetype(fontpath, fontsize)
+        l, t, r, b = d.textbbox((0, 0), text, font=font)
+        if r - l >= img_fraction*width or b - t > img_fraction*height: break
+        fontsize += 1
+
+      # font = ImageFont.truetype('/usr/share/fonts/noto/NotoColorEmoji.ttf', 109)
+
+      # centre the ink, not the box from the origin (which carries the font's top bearing)
+      pos = (int((width-(r-l))/2) - l, int((height-(b-t))/2) - t)
       d.text(pos, text, font=font, fill=(255,255,255))
       path = '/tmp/txt2img'+str(suffix)+'.png'
       img.save(path)
