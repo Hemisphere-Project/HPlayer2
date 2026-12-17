@@ -80,11 +80,18 @@ player.doLog['cmds'] = False
 LOOP_ALL = ".+"
 LOOP_BUT_ONESHOTS = "(?!oneshot/).+"
 RADAR_PATTERN = "oneshot/.+"
+# The image's test card, /data/media/0_mire.mp4, is a FALLBACK: it plays on a card that holds no
+# other media, and leaves the loop as soon as one arrives — the user's film no longer loops beside
+# it until someone deletes it. Any media counts, a radar's oneshot/ pieces too: a radar card with
+# only those stays silent until someone comes.
+MIRE_GUARD = "(?!0_mire)"
 
 def default_pattern():
 	# same content at boot, at schedule-open and on a Nowde master (Thomas 2026-09-04): the
 	# whole card, looping. Only the numeric prefix of the current file travels to the Nowde
 	# slaves, so outdoor loop content is named 01_…, 02_… (zero-padded: index 1, 2, …).
+	if hplayer.files.listFiles(MIRE_GUARD + LOOP_ALL):
+		return MIRE_GUARD + PLAY_PATTERN
 	return PLAY_PATTERN
 
 def nowde_slave():

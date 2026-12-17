@@ -305,3 +305,37 @@ def test_a_master_does_not_restart_its_group_on_a_dmx_save(card):
     c.write('more.mp4')
     c.hplayer.files.refresh()
     assert len(c.broadcasts('play')) == n + 1                             # a new media does restart them
+
+
+# --- the image's 0_mire is a fallback, not a loop member (T3) -----------------------------------
+
+def test_a_fresh_card_with_only_the_mire_plays_it(card):
+    c = card(['0_mire.mp4'])
+
+    assert c.names(c.played) == ['media/0_mire.mp4']
+    assert c.hplayer.settings.get('loop') == 2
+
+
+def test_the_mire_leaves_the_loop_beside_other_media(card):
+    c = card(['0_mire.mp4', 'film.mp4'])
+
+    assert c.names(c.hplayer.playlist.export()) == ['media/film.mp4']
+
+
+def test_an_upload_replaces_the_mire_and_deleting_it_all_brings_it_back(card):
+    c = card(['0_mire.mp4'])
+
+    film = c.write('film.mp4')
+    c.hplayer.files.refresh()
+    assert c.names(c.played) == ['media/0_mire.mp4', 'media/film.mp4']
+
+    os.remove(film)
+    c.hplayer.files.refresh()
+    assert c.names(c.played)[-1] == 'media/0_mire.mp4'
+
+
+def test_a_radar_card_with_only_its_pieces_stays_silent_mire_or_not(card):
+    c = card(['0_mire.mp4', 'oneshot/1_piece.mp4'], conf='[interfaces]\nradar = yes\n')
+
+    assert 'radar' in c.stubs
+    assert c.played == []

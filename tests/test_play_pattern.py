@@ -37,6 +37,7 @@ def profile_constant(name):
 LOOP_ALL = profile_constant('LOOP_ALL')
 LOOP_BUT_ONESHOTS = profile_constant('LOOP_BUT_ONESHOTS')
 RADAR_PATTERN = profile_constant('RADAR_PATTERN')
+MIRE_GUARD = profile_constant('MIRE_GUARD')
 
 
 class StubPlayer:
@@ -66,7 +67,7 @@ def paths(media, names):
 
 def test_no_pattern_holds_a_glob_star():
     # a slave on an older build resolves the master's broadcast pattern: `*` would read differently
-    for p in (LOOP_ALL, LOOP_BUT_ONESHOTS, RADAR_PATTERN):
+    for p in (LOOP_ALL, LOOP_BUT_ONESHOTS, RADAR_PATTERN, MIRE_GUARD):
         assert '*' not in p
 
 
@@ -114,3 +115,10 @@ def test_the_whole_card_pattern_says_nothing(card, capsys):
     files.listFiles(LOOP_ALL)
 
     assert 'left out' not in capsys.readouterr().out
+
+
+def test_the_mire_guard_leaves_out_the_image_test_card_alone(card):
+    files, media = card(LOOP + ONE_SHOTS + ['0_mire.mp4', '0_MIRE_hd.mp4', 'sub/0_mire.mp4'])
+
+    assert files.listFiles(MIRE_GUARD + LOOP_ALL) == paths(media, LOOP + ONE_SHOTS + ['sub/0_mire.mp4'])
+    assert files.listFiles(MIRE_GUARD + LOOP_BUT_ONESHOTS) == paths(media, LOOP + ['sub/0_mire.mp4'])
