@@ -225,6 +225,19 @@ def test_a_marker_with_its_dongle_still_syncs(card):
     assert c.names(c.played)[-1] == 'media/clip.mp4'                      # ... this player first
 
 
+def test_a_conf_role_without_iface_rides_wlan0_never_the_hotspot_radio(card):
+    c = card(['clip.mp4'], conf='[sync]\nrole = master\n', ifaces={'wint', 'wlan0'})
+
+    assert c.stubs['zyre'].args[0] == ('wlan0',)
+
+
+def test_a_conf_role_with_only_wint_plays_solo(card, capsys):
+    c = card(['clip.mp4'], conf='[sync]\nrole = master\niface = auto\n', ifaces={'wint'})
+
+    assert c.ns['SYNC'] is False and c.names(c.played) == ['media/clip.mp4']
+    assert 'sync role MASTER but no usable sync interface (none found)' in capsys.readouterr().out
+
+
 def test_a_wired_master_is_never_turned_solo(card):
     c = card(['clip.mp4'], markers=['eth0-sync-AP.nmconnection'])        # eth0 taken as there
 

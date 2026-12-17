@@ -291,7 +291,8 @@ def example(name):
 def test_every_example_parses_clean_and_names_a_real_profile():
     names = sorted(f for f in os.listdir(EXAMPLES) if f.endswith('.conf'))
     assert names == ['hplayer2-anna.conf', 'hplayer2-biennale-master.conf',
-                     'hplayer2-biennale-slave.conf', 'hplayer2-kxkm.conf']
+                     'hplayer2-biennale-slave.conf', 'hplayer2-biennale-wlan0-master.conf',
+                     'hplayer2-biennale-wlan0-slave.conf', 'hplayer2-kxkm.conf']
     for f in names:
         c = example(f[len('hplayer2-'):-len('.conf')])
         profile = bootconf.pick_profile('auto', c)
@@ -307,6 +308,24 @@ def test_biennale_examples_are_the_wired_wall(tmp_path, side):
     assert c.schedule_seeds() == {}        # no `enabled` key: off until the web UI, as before
     assert c.interface('nowde', True) is True
     assert c.interface('keypad', False, runs=False) is False and c.errors == []
+
+
+@pytest.mark.parametrize('side', ['master', 'slave'])
+def test_biennale_wlan0_examples_ride_the_dongle_never_wint(tmp_path, side):
+    c = example('biennale-wlan0-' + side)
+    biennale = ('wlan0', 'wlan1')                       # the profile's own auto order
+    assert bootconf.resolve_sync(c, ('master', 'slave'), str(tmp_path), lambda i: True, biennale) == ('wlan0', side)
+    assert bootconf.resolve_sync(c, ('master', 'slave'), str(tmp_path),
+                                 lambda i: i in ('wint', 'wlan1'), biennale) == ('wlan1', side)
+    assert bootconf.resolve_sync(c, ('master', 'slave'), str(tmp_path),
+                                 lambda i: i == 'wint', biennale) == (None, side)
+    assert c.wall_sync(False) is True and c.interface('radar', False) is False
+    assert c.errors == []
+
+
+def test_the_default_auto_order_is_still_wint_first(tmp_path):
+    c = bootconf.load(write(tmp_path, '[sync]\nrole = master\n'))
+    assert bootconf.resolve_sync(c, has_interface=lambda i: True, wifi_dir=str(tmp_path)) == ('wint', 'master')
 
 
 def test_anna_example_keeps_wint_then_wlan0():

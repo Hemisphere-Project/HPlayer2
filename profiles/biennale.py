@@ -110,7 +110,10 @@ SYNC_BUFFER = 200
 BOOTCONF = bootconf.load()
 RADAR = BOOTCONF.interface('radar', False)    # proximity one-shots: opt-in (see RADAR below)
 PLAY_PATTERN = LOOP_BUT_ONESHOTS if RADAR else LOOP_ALL
-SYNC_IFACE, SYNC_ROLE = bootconf.resolve_sync(BOOTCONF, roles=('master', 'slave'))
+# `[sync] iface = auto` (or a role with no iface) tries wlan0, then wlan1 — the markers' rule — and
+# never wint: on the 7.5.1 image wint carries the venue hotspot, and the sync rides the dongle.
+SYNC_AUTO = ('wlan0', 'wlan1')
+SYNC_IFACE, SYNC_ROLE = bootconf.resolve_sync(BOOTCONF, roles=('master', 'slave'), auto=SYNC_AUTO)
 
 def sync_iface_usable(iface):
 	# eth0 is taken as there (every Pi has one, bootconf's rule): a wired wall never goes SOLO

@@ -58,7 +58,8 @@ DEFAULT_PATH = '/boot/hplayer2.conf'
 ENV_PATH = 'HPLAYER2_CONF'                 # dev/test override of the path
 
 ROLES = ('master', 'slave', 'elected')
-IFACES_AUTO = ('wint', 'wlan0', 'wlan1')    # wireless only: every Pi has an eth0
+IFACES_AUTO = ('wint', 'wlan0', 'wlan1')    # wireless only: every Pi has an eth0 (anna's order;
+                                            # a profile may pass its own: biennale never takes wint)
 
 _TRUE = ('1', 'yes', 'true', 'on')
 _FALSE = ('0', 'no', 'false', 'off', '')
@@ -147,11 +148,11 @@ class BootConf:
             print('[bootconf] ' + self.errors[-1] + ' — sync off')
         return None
 
-    def sync_iface(self, has_interface=None, default=None):
+    def sync_iface(self, has_interface=None, default=None, auto=IFACES_AUTO):
         """The sync interface name, or None for none.
 
-        `auto` (or an absent key while a role is set) picks the first of wint, wlan0, wlan1
-        that `has_interface` reports — the order the live profiles already use. eth0 is
+        `auto` (or an absent key while a role is set) picks the first of `auto` that
+        `has_interface` reports — by default wint, wlan0, wlan1, the order anna uses. eth0 is
         never guessed (every Pi has one): a wired sync names it.
         """
         v = self.get('sync', 'iface')
@@ -167,7 +168,7 @@ class BootConf:
         if has_interface is None:
             from core.engine import network
             has_interface = network.has_interface
-        for iface in IFACES_AUTO:
+        for iface in auto:
             if has_interface(iface):
                 return iface
         return None
@@ -295,19 +296,19 @@ def markers_sync(wifi_dir='/boot/wifi', has_interface=None):
     return None, None
 
 
-def resolve_sync(conf, roles=ROLES, wifi_dir='/boot/wifi', has_interface=None):
+def resolve_sync(conf, roles=ROLES, wifi_dir='/boot/wifi', has_interface=None, auto=IFACES_AUTO):
     """(iface, role) for this player: the conf's [sync] when it sets a role, else the markers.
 
     `roles` is what the calling profile can run; a conf role outside it is reported and
     the markers decide, so an unsupported role never boots a player into a mode its
-    profile has no code for.
+    profile has no code for. `auto` is the order `iface = auto` (or no iface) tries.
     """
     if conf.get('sync', 'role') is not None:
         role = conf.sync_role()
         if role is None:
             return None, None                  # role = none: sync off, markers ignored
         if role in roles:
-            return conf.sync_iface(has_interface), role
+            return conf.sync_iface(has_interface, auto=auto), role
         conf.errors.append('sync.role: %r not run by this profile (%s)' % (role, '|'.join(roles)))
         print('[bootconf] ' + conf.errors[-1] + ' — using /boot/wifi markers')
     return markers_sync(wifi_dir, has_interface)
