@@ -128,3 +128,56 @@ def test_inert_without_tvservice(monkeypatch):
     assert hdmi.offered_modes() == []
     assert hdmi.current_mode() is None
     assert hdmi.switch(31) is False
+
+
+# ---------------------------------------------------------------------------
+# the mode ledger — what hdmi-rehandshake's watcher re-asserts when a display returns
+# (Pi-tools v4, pi-tools#t-081: "<group> <mode> <signal> <who ...>", one line in /run)
+# ---------------------------------------------------------------------------
+
+def _tvservice_ok(monkeypatch, tmp_path):
+    ledger = tmp_path / 'hdmi-mode'
+    monkeypatch.setattr(hdmi, 'MODE_LEDGER', str(ledger))
+    calls = []
+    monkeypatch.setattr(hdmi, '_tvservice', lambda *a: calls.append(a) or '')
+    monkeypatch.setattr(hdmi.shutil, 'which', lambda _: None)        # no fbset
+    return ledger, calls
+
+
+def test_switch_records_the_mode_for_the_watcher(monkeypatch, tmp_path):
+    ledger, calls = _tvservice_ok(monkeypatch, tmp_path)
+    assert hdmi.switch(31, why='auto-refresh 25 fps') is True
+    assert calls == [('-e', 'CEA 31 HDMI')]
+    assert ledger.read_text() == 'CEA 31 HDMI hplayer2 auto-refresh 25 fps\n'
+    # the first three fields are exactly the tvservice -e argument the watcher replays
+    assert ledger.read_text().split()[:3] == ['CEA', '31', 'HDMI']
+
+
+def test_a_later_switch_replaces_the_line(monkeypatch, tmp_path):
+    ledger, _ = _tvservice_ok(monkeypatch, tmp_path)
+    hdmi.switch(31)
+    hdmi.switch(16, why='auto-refresh 60 fps')
+    assert ledger.read_text() == 'CEA 16 HDMI hplayer2 auto-refresh 60 fps\n'
+    assert [p.name for p in tmp_path.iterdir()] == ['hdmi-mode']        # no temp file left
+
+
+def test_a_refused_switch_records_nothing(monkeypatch, tmp_path):
+    ledger = tmp_path / 'hdmi-mode'
+    monkeypatch.setattr(hdmi, 'MODE_LEDGER', str(ledger))
+    monkeypatch.setattr(hdmi.shutil, 'which', lambda _: None)        # tvservice absent
+    assert hdmi.switch(31) is False
+    assert not ledger.exists()
+
+
+def test_record_mode_is_one_line_whatever_why_says(tmp_path):
+    p = tmp_path / 'hdmi-mode'
+    assert hdmi.record_mode(32, why='auto-refresh\n23.976 fps\r', path=str(p)) is True
+    assert p.read_text() == 'CEA 32 HDMI hplayer2 auto-refresh 23.976 fps\n'
+
+
+def test_an_unwritable_ledger_never_fails_the_switch(monkeypatch, tmp_path):
+    monkeypatch.setattr(hdmi, '_tvservice', lambda *a: '')
+    monkeypatch.setattr(hdmi.shutil, 'which', lambda _: None)
+    monkeypatch.setattr(hdmi, 'MODE_LEDGER', str(tmp_path / 'no-such-dir' / 'hdmi-mode'))
+    assert hdmi.switch(31) is True                     # the link moved; only the note is lost
+    assert hdmi.record_mode(31, path=str(tmp_path / 'no-such-dir' / 'x')) is False

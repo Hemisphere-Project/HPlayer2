@@ -406,10 +406,11 @@ def http2_logs(ev, *args):
 
 # ─── AUTO-REFRESH: match the HDMI output mode to the media's frame rate ──────
 # Legacy Pi stack only (tvservice + dispmanx); a no-op under KMS / on x86.
-# Default OFF, so a fleet that never touches it behaves exactly as before:
-#  - ON  for a SOLO projection player — one file, one rate, one switch per boot;
-#  - OFF on a sync fleet — the set chooses its mode once, and a mid-show mode
-#    switch would drop the link and break the lock.
+# Default ON at rung 1 since 7.5.1 (Thomas, 17/12: the players adapt to the media by themselves).
+#  - a SOLO player: one file, one rate, one switch at its first play;
+#  - a sync fleet: each player switches once at its first play and the sync pulls it back;
+#    a playlist that mixes rates switches (and blacks 1-2 s) at each change of rate, so a
+#    set that cannot take that sets 0 in the web page. A card's saved cfg still wins.
 #
 # Three states, because recovering the picture after a live mode switch is the one
 # unproven half of this and no software can observe "the screen went black":
@@ -423,7 +424,7 @@ def http2_logs(ev, *args):
 # Declared here, before run(): Settings.load() restores only keys already present in
 # _settings, so a key created by set() alone would silently reset at the next boot.
 # The persisted cfg still wins (the nowde-jumpfix idiom above).
-hplayer.settings._settings['auto-refresh'] = 0
+hplayer.settings._settings['auto-refresh'] = 1     # 7.5.1 default (Thomas, 17/12): switch, then replay
 
 @hplayer.on('http2.auto-refresh')
 def http2_auto_refresh(ev, *args):
@@ -459,7 +460,7 @@ def auto_refresh(ev, *args):
 
 	hplayer.log('auto-refresh: %s fps — switching %s -> %s%s'
 	            % (fps, current if current is not None else '?', why, residual))
-	if not hdmi.switch(mode):
+	if not hdmi.switch(mode, why='auto-refresh %s fps' % fps):
 		hplayer.log('auto-refresh: tvservice refused CEA %d — mode unchanged' % mode)
 		return
 

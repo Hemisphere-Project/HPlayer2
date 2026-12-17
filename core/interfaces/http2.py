@@ -122,6 +122,90 @@ class Http2Interface (BaseInterface):
 #
 # Threaded HTTP Server
 #
+# --- https bandaid (17/12/2026, Biennale post-op) -------------------------------------------------
+# A phone in an HTTPS-only mode (Chrome « always use secure connections », Brave strict, Firefox
+# HTTPS-Only) turns http://10.0.0.1 into https://10.0.0.1 and finds nothing on 443. A second,
+# self-signed listener on 443 serves the same app, so the phone gets in after one certificate
+# warning. The real fix is a captive portal (pi-tools#t-078). Only where /data exists (RastaOS):
+# the key pair lives in TLS_DIR, made once per card name, so a card cloned from an image and
+# renamed makes its own pair at its first start instead of sharing the image's.
+TLS_DIR = '/data/var/hplayer2-tls'
+TLS_PORT = 443
+
+
+def _tls_pair():
+    """(cert, key) for this card's name, made with openssl on first use; (None, None) off RastaOS."""
+    if not os.path.isdir('/data'):
+        return None, None
+    import socket
+    host = socket.gethostname()
+    cert, key, stamp = (os.path.join(TLS_DIR, n) for n in ('cert.pem', 'key.pem', 'host'))
+    try:
+        if os.path.isfile(cert) and os.path.isfile(key) and open(stamp).read().strip() == host:
+            return cert, key
+    except OSError:
+        pass
+    os.makedirs(TLS_DIR, exist_ok=True)
+    os.chmod(TLS_DIR, 0o700)
+    subprocess.run(['openssl', 'req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1',
+                    '-nodes', '-keyout', key, '-out', cert, '-days', '3650', '-subj', '/CN=' + host,
+                    '-addext', 'subjectAltName=IP:10.0.0.1,DNS:' + host + '.local'],
+                   check=True, capture_output=True, timeout=60)
+    with open(stamp, 'w') as f:
+        f.write(host + '\n')
+    return cert, key
+
+
+def _serve_tls(app):
+    """Serve `app` on TLS_PORT in this eventlet hub. The handshake runs in each connection's green
+    thread (do_handshake_on_connect=False), so a phone that refuses the certificate cannot take the
+    accept loop down; a crash of the loop itself re-listens after 5 s. Port 80 never depends on it."""
+    try:
+        import eventlet
+        import eventlet.wsgi
+        from eventlet.green import ssl as gssl
+        cert, key = _tls_pair()
+        if not cert:
+            return
+        ctx = gssl.SSLContext(gssl.PROTOCOL_TLS_SERVER)
+        ctx.load_cert_chain(cert, key)
+    except Exception as e:
+        print('[http2] https listener off:', e)
+        return
+
+    class QuietTLS(eventlet.wsgi.HttpProtocol):
+        # a phone refusing the certificate, or plain http sent to 443, ends its own connection with
+        # an SSL error: drop it without a 40-line traceback in the journal each time
+        def handle(self):
+            try:
+                super().handle()
+            except OSError:
+                pass
+
+    def tls_app(environ, start_response):
+        # engine.io accepts a socket only from its own origin, read from the scheme: say https
+        environ['wsgi.url_scheme'] = 'https'
+        return app(environ, start_response)
+
+    while True:
+        try:
+            sock = ctx.wrap_socket(eventlet.listen(('0.0.0.0', TLS_PORT)), server_side=True,
+                                   do_handshake_on_connect=False)
+        except OSError as e:
+            print('[http2] https listener off: port %d: %s' % (TLS_PORT, e))
+            return
+        try:
+            eventlet.wsgi.server(sock, tls_app, log_output=False, protocol=QuietTLS)
+        except Exception as e:
+            print('[http2] https listener restarts in 5 s:', e)
+        finally:
+            try:
+                sock.close()
+            except Exception:
+                pass
+        eventlet.sleep(5)
+
+
 class ThreadedHTTPServer(object):
     def __init__(self, http2interface, port):
 
@@ -484,6 +568,8 @@ class ThreadedHTTPServer(object):
         # the hub of the thread that spawned it, and only the server's thread runs one
         def serve():
             socketio.start_background_task(target=background_thread)
+            if socketio.async_mode == 'eventlet':
+                socketio.start_background_task(_serve_tls, app)
             socketio.run(app, host='0.0.0.0', port=port)
 
         self.server_thread = threading.Thread(target=serve)

@@ -9,7 +9,16 @@ $(document).ready(function() {
 
     var playlistEnabled = true
 
-    $('#settingsframe').attr('src', location.protocol + '//' + document.domain + ':4038')
+    // The settings panel is webconf (Pi-tools, :4038), http only. A page reached over https (the 443
+    // bandaid) cannot embed an http frame: say where the panel is instead of showing a dead frame.
+    if (location.protocol === 'https:') {
+        var conf = 'http://' + document.domain + ':4038/';
+        $('#settingsframe').replaceWith($('<p class="settings-http">').append(
+            'The settings panel opens over http only: ', $('<a target="_blank">').attr('href', conf).text(conf),
+            '. If the browser asks, choose to continue to the site.'));
+    } else {
+        $('#settingsframe').attr('src', 'http://' + document.domain + ':4038');
+    }
 
     /*
       SOCKETIO
