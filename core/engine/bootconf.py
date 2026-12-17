@@ -26,6 +26,8 @@ re-roled by editing /boot, never by shipping code.
     keypad  = no
     teleco2 = no
     nowde   = no
+    radar   = no                ; proximity one-shots (biennale: default no)
+    dmx     = yes               ; DMX conduite on an FTDI adapter
 
     [nowde]
     link   = auto               ; auto | midi | serial: how the player reaches its node
@@ -61,7 +63,7 @@ IFACES_AUTO = ('wint', 'wlan0', 'wlan1')    # wireless only: every Pi has an eth
 _TRUE = ('1', 'yes', 'true', 'on')
 _FALSE = ('0', 'no', 'false', 'off', '')
 
-INTERFACES = ('keypad', 'teleco2', 'nowde')
+INTERFACES = ('keypad', 'teleco2', 'nowde', 'radar', 'dmx')
 KNOWN = {
     'player': ('profile',),
     'sync': ('iface', 'role', 'wall'),

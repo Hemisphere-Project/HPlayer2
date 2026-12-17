@@ -40,10 +40,15 @@ ffmpeg -f lavfi -i color=c=black:s=1280x720:r=25:d=60 \
   -g 12 wall.mp4
 ```
 
-Naming is functional: `1_piece.mp4` … `9_piece.mp4` match `RADAR_PATTERN [1-9]_*.*`
-(radar play-out, invisible to the loop); every other media — `ambient.mp4`, `wall.mp4`,
-`01_cue.mp4`, an artist's `4MONTHS_1080p25.mp4` — matches `PLAY_PATTERN (?![1-9]_).+`
-(default loop). The Files log names each media a pattern left out.
+Naming orders, it no longer hides (RastaOS 7.5.1): the boot loop is **every media** of
+`/data/media` and `/data/usb`, sub-folders included, sorted by path — `1_intro.mp4`,
+`ambient.mp4`, `01_cue.mp4`, an artist's `4MONTHS_1080p25.mp4` all loop (`PLAY_PATTERN .+`).
+Name files `01_`, `02_` … to set the order (and the sync cue index). Radar play-out is opt-in:
+`[interfaces] radar = yes` in `/boot/hplayer2.conf`, and the proximity pieces go in a
+`oneshot/` folder (`/data/media/oneshot/1_piece.mp4`), which the loop then skips
+(`PLAY_PATTERN (?!oneshot/).+`, `RADAR_PATTERN oneshot/.+`). Until 7.5.1 any `1_`…`9_` name was
+a one-shot and never looped, radar or not (hplayer2#t-058). The Files log names each media a
+pattern left out.
 
 ## Phase 0 — inventory + upgrade path (per player, one at a time)
 

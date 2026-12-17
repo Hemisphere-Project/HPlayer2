@@ -69,17 +69,22 @@ player.imagetime(15)
 player.doLog['events'] = True
 player.doLog['cmds'] = False
 
-# The default loop: every file except the 1_..9_ one-shots — exactly what RADAR_PATTERN does not
-# take. Files reads a pattern as a regex (`*` -> `.*`), so the old glob-style "[^1-9_]*.*" dropped
-# EVERY name starting with 1-9 or `_` (an artist's `4MONTHS_1080p25.mp4` never played from boot,
-# hplayer2#t-058). The lookahead leaves out the N_ prefix alone; it holds no `*`, so a slave on an
-# older build reads the broadcast pattern the same way. What a pattern leaves out is logged by name.
-PLAY_PATTERN = "(?![1-9]_).+"
+# The boot loop is EVERY media of the card, sorted by path (name files 01_, 02_ … to order them),
+# sub-folders included: what is on the card is the show. Files reads a pattern as a regex matched
+# against the path under each media root (`*` -> `.*`); none of these holds a `*`, so a slave on an
+# older build resolves a broadcast pattern the same way. What a pattern leaves out is logged by name.
+# Until 7.5.1 the loop left out every 1_..9_ name (the radar one-shots), so a playlist numbered
+# 1_intro, 2_main played nothing on a card with no radar (hplayer2#t-058, Thomas: « a trap for
+# future users »). One-shots are opt-in now: [interfaces] radar = yes in /boot/hplayer2.conf, and
+# the pieces live in a oneshot/ folder of a media root, which the loop then skips.
+LOOP_ALL = ".+"
+LOOP_BUT_ONESHOTS = "(?!oneshot/).+"
+RADAR_PATTERN = "oneshot/.+"
 
 def default_pattern():
 	# same content at boot, at schedule-open and on a Nowde master (Thomas 2026-09-04): the
-	# whole non-1..9_ set, looping. Only the numeric prefix of the current file travels to the
-	# Nowde slaves, so outdoor loop content is named 01_…, 02_… (zero-padded: index 1, 2, …).
+	# whole card, looping. Only the numeric prefix of the current file travels to the Nowde
+	# slaves, so outdoor loop content is named 01_…, 02_… (zero-padded: index 1, 2, …).
 	return PLAY_PATTERN
 
 def nowde_slave():
@@ -96,6 +101,8 @@ def schedule_open_now():
 #   no conf, or no role in it, = the markers exactly as before (hplayer2#t-101).
 SYNC_BUFFER = 200
 BOOTCONF = bootconf.load()
+RADAR = BOOTCONF.interface('radar', False)    # proximity one-shots: opt-in (see RADAR below)
+PLAY_PATTERN = LOOP_BUT_ONESHOTS if RADAR else LOOP_ALL
 SYNC_IFACE, SYNC_ROLE = bootconf.resolve_sync(BOOTCONF, roles=('master', 'slave'))
 SYNC = SYNC_ROLE is not None
 SYNC_MASTER = SYNC_ROLE == 'master'
@@ -250,7 +257,7 @@ def play0(ev, *args):
 def sync_init2(ev, *args):
 	if SYNC_MASTER:
 		time.sleep(1)
-		doPlay(PLAY_PATTERN)
+		doPlay(default_pattern())
 
 
 # WALL: seamless loop + drifter arming + late-boot self-start
@@ -277,8 +284,8 @@ if WALL:
 		# drifter sees a playing master clock but a stopped player, and
 		# calls this hook: self-start the pattern, then chase-lock.
 		def wall_selfstart():
-			print('wallclock: master is playing, self-starting', PLAY_PATTERN)
-			hplayer.playlist.play(PLAY_PATTERN)
+			print('wallclock: master is playing, self-starting', default_pattern())
+			hplayer.playlist.play(default_pattern())
 		hplayer.interface('wallclock').drifter.onStalled = wall_selfstart
 
 
@@ -419,18 +426,16 @@ def auto_refresh(ev, *args):
 		hplayer.playlist.play(media)
 
 # ─── RADAR proximity + SCHEDULE window (biennale-2026-module-radar) ──────────
-# Both optional and self-activating:
-#  - radar: the interface always listens on USB but only fires radar.enter once a
-#    box (extra/arduino/radar_ld2450) actually streams targets. Outdoor players carry
-#    only [1-9]_ pieces, so the default loop above matches nothing and they stay
-#    silent until someone enters range; then the piece plays once (play-out).
+#  - radar: OFF unless /boot/hplayer2.conf [interfaces] radar = yes. Then the interface listens
+#    on USB and fires radar.enter once a box (extra/arduino/radar_ld2450) streams targets; the
+#    proximity pieces sit in oneshot/ (e.g. /data/media/oneshot/1_piece.mp4), out of the loop.
+#    An outdoor player carries only those, so its loop is empty and it stays silent until
+#    someone enters range; then the first piece plays once (play-out).
 #  - schedule: inert unless enabled from http2 AND an RTC is present (requireRtc).
 #    /boot/hplayer2.conf [schedule] (hplayer2#t-101): enabled = no drops it (no window, no
 #    daily reboot), require_rtc overrides the ctor flag, open/close/days/reboot seed a card
 #    with no saved cfg — the cfg the web UI saves still wins, as for every key here.
-RADAR_PATTERN = "[1-9]_*.*"
-
-radar    = hplayer.addInterface('radar')
+radar    = hplayer.addInterface('radar') if RADAR else None
 schedule = None
 if BOOTCONF.schedule(True):
 	hplayer.settings._settings.update(BOOTCONF.schedule_seeds())   # before the interface's setdefault
@@ -517,8 +522,7 @@ dmx = hplayer.addInterface('dmx')
 # In a Millumin show the interface is added with mode='slave' -- a Pi must never drive a
 # Millumin mesh, whatever its node says (auto would follow a node that turned master).
 # Content contract: zero-padded numeric prefixes on every unit (01_xxx.mp4 on the master and
-# the slaves; 1_ alone is the one-shot set), same index = same cue, same duration if the
-# master loops a single file seamlessly. Distinct from the wifi wall (wallclock).
+# the slaves), same index = same cue, same duration if the master loops a single file seamlessly. Distinct from the wifi wall (wallclock).
 # /boot/hplayer2.conf [interfaces] nowde = no leaves it out (hplayer2#t-101; default: loaded).
 # [nowde] link / serial: how it reaches its node -- USB-MIDI (default) or the node's tty (hplayer2#t-105).
 nowde = hplayer.addInterface('nowde', player, link=BOOTCONF.nowde_link(), serial=BOOTCONF.nowde_serial()) \
