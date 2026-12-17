@@ -1,6 +1,8 @@
 # Lecteur HPlayer2 (RastaOS 7.5.1) — documentation technique
 
-> **v2, 17/12/2026** — pour un coordinateur technique, pas un développeur (PDF, `render.py`).
+> **v3, 17/12/2026** — pour un coordinateur technique, pas un développeur (PDF, `render.py`).
+> v3 : la page web `:80` supprime, renomme et télécharge chaque média (§4, vérifié dans Chromium
+> sur la page du profil `biennale`, HPlayer2 `master@ff443ce`).
 > Sources : HPlayer2 `master@4ad8c88` (`profiles/biennale.py`, `core/engine/bootconf.py`,
 > `extra/boot/`, `extra/biennale26-bringup.md` § réutilisation 7.5.1), Pi-tools `2026@6355810`
 > (README des modules, `image/rastaos-bake`, webconf), Runbooks `rastaos-roles/README.md`, knowledge
@@ -67,8 +69,9 @@ signalée et ignorée, un fichier mal formé est lu comme absent.
   média ; elle sort de la boucle dès qu'un média arrive.
 - Média ajouté ou retiré (upload, clé USB) : la boucle repart **seulement si sa liste change** ; un
   autre fichier (conduite DMX…) ne l'interrompt jamais. Un lecteur arrêté à la main le reste.
-- Page web `:80` sans contrôles de playlist : ce qui est sur la carte est le spectacle. Upload par
-  le badge **upload** du dossier ; pas de suppression depuis cette page.
+- Page web `:80` sans contrôles de playlist : ce qui est sur la carte est le spectacle. Elle gère
+  les médias : badge **upload** du dossier ; sur chaque fichier, supprimer, renommer, télécharger
+  (la sélection multiple, et son bouton *delete*, restent masqués).
 - *loop-gap* : noir + silence en fin de liste ; *volume-link* (maître) : `off`/`absolute`/`relative`.
 - **Radar** LD2450 (si `radar = yes`) : les pièces vont dans un dossier `oneshot/` (ex.
   `/data/media/oneshot/1_piece.mp4`), hors boucle ; une entrée dans le champ en joue une. Une carte

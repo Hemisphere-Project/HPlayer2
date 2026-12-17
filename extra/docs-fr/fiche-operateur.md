@@ -1,91 +1,78 @@
 # Lecteur HPlayer2 (RastaOS 7.5.1) — fiche opérateur
 
-> **v3, 17/12/2026** — v3 : QR code vers `http://10.0.0.1/` (§2), ligne « navigateur en https »
-> (§7). Source de la page A4 (PDF, `render.py`). Sources : HPlayer2
-> `master@4ad8c88` (profil `biennale`, `extra/boot/`, note de réutilisation 7.5.1), Pi-tools
-> `2026@6355810`, Runbooks `rastaos-roles`, knowledge `rpi/rpi3bplus-decode-ceiling-and-mpv-triage`.
+> **v4, 17/12/2026** — v4 (relecture de Thomas) : la page web gère tous les médias, suppression
+> comprise (§3, vérifié dans Chromium sur la page du profil `biennale`) ; plus d'options de
+> démarrage `/boot` (l'opérateur passe par l'interface web, ce réglage relève de la documentation
+> technique) ; rédaction reprise. v3 : QR code vers `http://10.0.0.1/`, ligne « navigateur en
+> https ». Sources : HPlayer2 `master@ff443ce` (profil `biennale`, `core/interfaces/http2`),
+> Pi-tools `2026` (webconf SYNC), knowledge `rpi/rpi3bplus-decode-ceiling-and-mpv-triage`.
 > Ce cartouche disparaît du PDF.
 
 ## 1. Brancher
 
-- **Écran** en HDMI ; **son** sur le jack (toujours actif), l'HDMI ou une carte son USB (à chaud).
-  **Ethernet** facultatif (DHCP). Une **clé USB** de médias est lue avec ceux de la carte.
-- Mettre sous tension : le lecteur démarre seul et **lit ses médias en boucle**. Aucun bouton.
-- Ordre d'allumage écran / lecteur indifférent : le lecteur renégocie l'HDMI au démarrage, puis
-  surveille l'écran toutes les minutes. Coupure au disjoncteur chaque soir : sans risque
-  (système en lecture seule).
+- **Écran** : câble HDMI. **Son** : sortie jack (toujours active), HDMI, ou carte son USB (elle
+  peut se brancher lecteur allumé). **Câble réseau** : facultatif. **Clé USB** : facultative, ses
+  médias sont lus avec ceux de la carte.
+- Brancher l'alimentation : le lecteur démarre seul et **lit ses médias en boucle**. Il n'a
+  aucun bouton.
+- L'ordre d'allumage n'a pas d'importance : le lecteur détecte l'écran au démarrage, puis toutes
+  les minutes.
+- On peut couper le courant (au disjoncteur, chaque soir) sans risque pour le lecteur.
 
 ## 2. Se connecter
 
 ![http://10.0.0.1/](qr:http://10.0.0.1/)
 
-- Chaque lecteur émet **son propre Wi-Fi** : nom = nom du lecteur (`player-NNN`), 5 GHz. Le mot de
-  passe est fourni à part, jamais écrit ici. Connecté, **scanner le QR code** : il ouvre la page
-  du lecteur.
-- **Médias, lecture, volume, planning** : `http://10.0.0.1` · **Nom, réseau, synchro** (webconf) :
-  `http://10.0.0.1:4038`. Par câble : mêmes pages, à l'adresse donnée par le routeur.
+- Chaque lecteur diffuse **son propre réseau Wi-Fi**, qui porte son nom (`player-NNN`, 5 GHz). Le
+  mot de passe est communiqué à part : il ne figure pas sur cette fiche.
+- Une fois connecté à ce Wi-Fi, **scanner le QR code** : il ouvre la page du lecteur.
+- Deux pages :
+  - `http://10.0.0.1` : médias, lecture, volume, planning ;
+  - `http://10.0.0.1:4038` (webconf) : nom du lecteur, réseau, synchronisation.
+- Par câble réseau : les mêmes pages, à l'adresse que le routeur a attribuée au lecteur.
 
-## 3. Mettre les médias
+## 3. Gérer les médias
 
-- Page `http://10.0.0.1`, cadre **Files** : badge **upload** sur l'en-tête du dossier. Cette page
-  ne supprime pas (profil Biennale) : retirer un média = en ssh, ou reflasher la carte.
-- **Tout média présent est lu, en boucle**, sous-dossiers compris, **dans l'ordre alphabétique du
-  chemin** : nommer `01_…`, `02_…`. Dossiers cachés et corbeille Windows ignorés.
-- Un média ajouté ou retiré relance la boucle depuis le début ; un autre fichier, jamais.
-- La mire `0_mire`, livrée avec l'image, ne joue que si la carte n'a **aucun autre média** :
-  inutile de l'effacer.
-- **Format** : MP4 **H.264, 1080p au plus** (au-delà le lecteur décroche), ~10 Mb/s ; cadence
-  assortie à l'écran (§6).
+- Page `http://10.0.0.1`, cadre **Files**. **Ajouter** : badge bleu **upload**, à droite du nom
+  du dossier. Sur chaque fichier : **corbeille** rouge = supprimer, **crayon** jaune = renommer,
+  **flèche** verte = télécharger ; **DMX** = conduite lumière, réservée au technicien.
+- **Tous les médias présents sont lus, en boucle**, sous-dossiers compris, **par ordre
+  alphabétique** : pour fixer l'ordre, nommer les fichiers `01_…`, `02_…`. Les dossiers cachés et
+  la corbeille Windows sont ignorés.
+- Ajouter, supprimer ou renommer un média relance la boucle depuis le début.
+- `0_mire.mp4` est l'image de test livrée avec la carte : elle ne passe que si le lecteur n'a
+  **aucun autre média**. On peut la laisser, ou la supprimer.
+- **Format conseillé** : MP4 en **H.264**, **1080p au maximum** (au-delà, la lecture décroche),
+  environ 10 Mb/s. Nombre d'images par seconde : voir §5.
 
-## 4. Réglages (interface web)
+## 4. Réglages
 
-- **Volume** ; sur un maître, *volume-link* : `off` · `absolute` (règle tout le groupe) · `relative`.
-- **loop-gap** : secondes de noir et de silence entre deux tours (0 par défaut).
-- **Planning** (ouverture, fermeture, jours, redémarrage) : **désactivé** tant qu'on ne l'active
-  pas ici ; **exige l'horloge RTC**, sans elle le lecteur reste ouvert.
-- **Synchro** (webconf, **SYNC**) : *interface* `eth0` (câble) ou `wlan0` (clé Wi-Fi) · *mode*
-  désactivé / esclave / maître · *canal* (réseau `synclink-<canal>`). **Un maître par groupe**.
+- Page `http://10.0.0.1` : **volume** ; **loop gap** = secondes de noir et de silence avant que
+  la boucle reprenne (0 par défaut : enchaînement direct).
+- **Planning** (cadre **Schedule**) : heures d'ouverture et de fermeture, jours, volume par jour,
+  redémarrage automatique. Il reste **désactivé** tant qu'on ne l'active pas. Il a besoin de
+  l'**horloge RTC** du lecteur : sans elle, le lecteur joue en permanence.
+- **Lecteurs synchronisés** — page webconf, cadre **SYNC** : *interface* `eth0` (câble réseau)
+  ou `wlan0` (clé Wi-Fi USB) ; *mode* `slave` (esclave), `master` (maître) ou `disable` (seul) ; *canal* : le même
+  pour tout le groupe. **Un seul maître par groupe.**
+- Sur le maître, **volume link** : `off` = chaque lecteur garde son volume ; `absolute` = le
+  volume du maître s'applique à tous ; `relative` = le maître monte ou baisse tous les volumes
+  d'autant.
 
-## 5. Options de démarrage — `/boot/hplayer2.conf`
+## 5. Conseils
 
-Carte SD dans un ordinateur, partition `boot`, fichier texte, relu à chaque démarrage. Sans
-fichier : lecteur seul, tous les médias en boucle.
+- **Images par seconde** : le lecteur sort en 1080p à 60 Hz. Une vidéo à 25 ou 50 images/s
+  saccade à 60 Hz : faire passer la sortie en 50 Hz (réglage du technicien).
+- Pour réutiliser un lecteur ailleurs : faire reflasher sa carte avec l'image de référence.
 
-```ini
-[player]
-profile = biennale  ; default = lecteur générique
-[sync]              ; absent = lecteur seul
-iface = eth0        ; eth0 | wlan0 | wlan1 | auto
-role  = master      ; master | slave | none
-wall  = yes         ; mur d'écrans : image par image
-[schedule]
-enabled = yes       ; planning actif dès le 1er démarrage
-[interfaces]
-nowde = yes         ; module radio Nowde (USB) ; inactif sans module
-radar = yes         ; one-shots radar, médias dans oneshot/ (défaut : no)
-dmx   = yes         ; DMX sur adaptateur FTDI (défaut : no)
-```
+## 6. Dépannage
 
-Une faute de frappe ne bloque jamais le démarrage : la clé est ignorée et signalée. Les horaires
-écrits ici ne servent qu'au **premier** démarrage : ensuite, ce que l'interface web a enregistré
-gagne (§7).
-
-## 6. Recommandations
-
-- **Cadence** : l'image sort en 1080p 60 Hz ; un média à 25 ou 50 i/s veut le mode 50 Hz (CEA 31),
-  sinon il saccade. Changement par le technicien.
-- Un groupe synchronisé = un maître, un canal. Un lecteur sans maître joue seul.
-- Réutiliser un lecteur : le **reflasher** avec l'image de référence (préféré).
-
-## 7. Dépannage
-
-| Symptôme | À faire |
+| Problème | Que faire |
 |---|---|
-| Écran noir ou « mode non pris en charge » | Éteindre / rallumer l'écran (renégociation en ~1 min) ; sinon redémarrer le lecteur. |
-| La mire joue au lieu du film | Le film est-il dans un dossier caché, ou ailleurs que sur la carte / la clé ? |
-| Écran noir, lecteur joignable | Médias présents ? Planning fermé ? Horloge (RTC) juste ? |
-| Page `10.0.0.1` injoignable, le navigateur a mis `https://` | Le lecteur ne sert que `http` : taper `http://10.0.0.1` en entier, ou toucher « Continuer vers le site » si le navigateur le propose. |
-| Pas de son | Jack toujours actif ; HDMI peut-être coupé (réglage audio) ; carte USB rebranchée ? |
-| Esclave non synchronisé | Même canal ? Un seul maître ? Clé Wi-Fi en place ? Sans elle, il joue seul. |
-| Réglage de `/boot` sans effet | L'interface web a déjà enregistré : arrêter le lecteur, effacer `/data/hplayer2-biennale.cfg`, redémarrer. |
-| Rien ne marche | Le reflasher avec l'image de référence. |
+| Écran noir ou « mode non pris en charge » | Éteindre puis rallumer l'écran : le lecteur le redétecte en une minute environ. Sinon, redémarrer le lecteur (couper puis remettre le courant). |
+| Écran noir, mais la page du lecteur s'ouvre | Le lecteur a-t-il des médias ? Est-on hors des heures d'ouverture du planning ? L'horloge (RTC) est-elle à l'heure ? |
+| La mire passe à la place du film | Le lecteur ne voit pas le film : est-il dans un dossier caché ? La clé USB est-elle branchée ? |
+| La page ne s'ouvre pas : l'adresse est devenue `https://…` | Le lecteur ne répond qu'en `http` : taper `http://10.0.0.1` en entier, ou toucher « Continuer vers le site » si le navigateur le propose. |
+| Pas de son | Le jack sort toujours le son. Les badges Jack, HDMI, USB en haut de la page montrent les sorties actives. Son HDMI absent : le technicien a pu le couper. Carte son USB : la rebrancher. |
+| Un esclave n'est pas synchronisé | Même canal que le maître ? Un seul maître ? Clé Wi-Fi USB en place ? Sans maître ni clé, il joue seul. |
+| Rien ne marche | Faire reflasher la carte avec l'image de référence. |
