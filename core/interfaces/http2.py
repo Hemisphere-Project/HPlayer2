@@ -1,5 +1,6 @@
 from .base import BaseInterface
 import importlib
+import ipaddress
 import threading
 import os
 import time
@@ -58,6 +59,56 @@ except ImportError as err:
 
 from ..engine import mdns
 from ..engine.network import get_hostname
+
+
+#
+# Hotspot captive portal: a phone joining the player's own Wi-Fi opens the player page by itself
+#
+# With Pi-tools' `hotspot_portal = yes` (pitools.txt, off by default) the hotspot's DNS answers
+# EVERY name with the player's hotspot address, so each OS's connectivity probe lands here:
+# Android's generate_204, Apple's hotspot-detect.html, Windows' connecttest.txt, Firefox's
+# detectportal. Answering any of them with a 302 to the page — never the 204 / « Success » / body
+# it expects — makes the OS call the network a portal and open its sign-in window on the player
+# page: nothing to type, and that window ignores the browser's HTTPS-only mode. One rule answers
+# every probe, so there is no per-OS table to keep.
+#
+# Inert without that DNS: no other name resolves to the hotspot address, so the switch lives in
+# Pi-tools alone. And never on a show LAN, by construction: the request must have ARRIVED on the
+# hotspot address (eventlet's SERVER_NAME is the connection's local address) from a hotspot
+# client — a kmini show LAN is 10.0.x.x/16 too, behind a 10.0.0.1 gateway, so the client range
+# alone would not tell. A request for an IP literal, or for one of the player's own names, is
+# served as always. Port 80 only: the phones' probes are plain http on 80.
+# Design: hub pi-tools notes/2026-12-17-t-078-hotspot-captive-portal.md
+PORTAL_ADDR = '10.0.0.1'                      # the `wint` hotspot (Pi-tools installer: 10.0.0.1/16)
+PORTAL_NET = ipaddress.ip_network('10.0.0.0/16')
+PORTAL_PORT = 80
+PORTAL_URL = 'http://' + PORTAL_ADDR + '/'
+
+
+def portal_redirect(environ, hostname):
+    """The 302 target for a hotspot client's request for a name that is not ours, else None."""
+    if environ.get('SERVER_NAME') != PORTAL_ADDR:
+        return None                           # not the hotspot (or a server that cannot tell)
+    try:
+        if ipaddress.ip_address(environ.get('REMOTE_ADDR', '')) not in PORTAL_NET:
+            return None
+    except ValueError:
+        return None
+
+    host = environ.get('HTTP_HOST', '').strip().lower()
+    if not host or host.startswith('['):
+        return None                           # no Host (HTTP/1.0), or an IPv6 literal
+    host = host.rsplit(':', 1)[0].rstrip('.')
+    try:
+        ipaddress.ip_address(host)
+        return None                           # an IP literal: typed on purpose
+    except ValueError:
+        pass
+
+    me = (hostname or '').strip().lower()
+    if host == 'localhost' or (me and (host == me or host.startswith(me + '.'))):
+        return None                           # player-000, player-000.local, a router's suffix
+    return PORTAL_URL
 
 
 class Http2Interface (BaseInterface):
@@ -177,6 +228,17 @@ class ThreadedHTTPServer(object):
                 return open(self.upload_part, 'wb+')
 
         app.request_class = UploadStreamingRequest
+        self.app = app
+
+        # the hotspot portal (see portal_redirect): only where the phones' probes arrive
+        if port == PORTAL_PORT:
+            @app.before_request
+            def hotspot_portal():
+                target = portal_redirect(request.environ, get_hostname())
+                if target:
+                    resp = redirect(target, code=302)
+                    resp.headers['Cache-Control'] = 'no-store'   # never remembered off the hotspot
+                    return resp
 
         @app.teardown_request
         def drop_partial_upload(exc):
