@@ -460,7 +460,7 @@ def auto_refresh(ev, *args):
 
 	hplayer.log('auto-refresh: %s fps — switching %s -> %s%s'
 	            % (fps, current if current is not None else '?', why, residual))
-	if not hdmi.switch(mode):
+	if not hdmi.switch(mode, why='auto-refresh %s fps' % fps):
 		hplayer.log('auto-refresh: tvservice refused CEA %d — mode unchanged' % mode)
 		return
 

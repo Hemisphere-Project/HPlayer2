@@ -14,8 +14,13 @@ Pi-tools' `hdmi-rehandshake` exits 0 under KMS.
 This does NOT replace `hdmi-rehandshake`, which re-negotiates the boot-time link; it runs
 after it. Nor does it deprecate persisting one mode per card in `/boot/config.txt` — that
 still covers a one-file player and is what ran on the 2026-09-10 fleet.
+
+A switch is written down in `/run/hdmi-mode` (`record_mode`) for hdmi-rehandshake's daytime
+watcher (Pi-tools v4, pi-tools#t-081): when a display comes back it re-asserts the mode last set
+on the link, if that display offers it, instead of config.txt's — which undid a switch made here.
 """
 
+import os
 import shutil
 import subprocess
 
@@ -40,6 +45,12 @@ FPS_TO_MODE = {
     50: 31,
     60: 16,
 }
+
+# The mode last set on the link, read by Pi-tools' hdmi-rehandshake watch pass. One line: the
+# `tvservice -e` argument, then who set it — "CEA 31 HDMI hplayer2 auto-refresh 25 fps". The
+# watcher writes the same line after its own asserts; /run is tmpfs, so a line is this boot's. A
+# file both sides know, never an import: Pi-tools without this player reads config.txt as before.
+MODE_LEDGER = '/run/hdmi-mode'
 
 # How close a measured container-fps must sit to its NEAREST table entry to count as that
 # rate. 0.5% admits the /1.001 NTSC pull-downs (23.976->24, 29.97->30, off by 0.1%) and
@@ -171,16 +182,40 @@ def current_mode():
         return None
 
 
-def switch(mode, group='CEA', signal='HDMI'):
+def record_mode(mode, group='CEA', signal='HDMI', why='', path=None):
+    """Write the mode just set on the link to MODE_LEDGER, atomically. False when it could
+    not be written (not root, no /run): the watcher then falls back to config.txt, as before."""
+    path = path or MODE_LEDGER
+    why = ' '.join(str(why).split())                 # one line, whatever the caller passed
+    line = '%s %d %s hplayer2%s\n' % (group, int(mode), signal, (' ' + why) if why else '')
+    tmp = '%s.tmp.%d' % (path, os.getpid())
+    try:
+        with open(tmp, 'w') as f:
+            f.write(line)
+        os.replace(tmp, path)
+        return True
+    except (OSError, ValueError):
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        return False
+
+
+def switch(mode, group='CEA', signal='HDMI', why=''):
     """Drive the link onto `mode`. True when tvservice accepted it.
 
     The `fbset` depth dance is Pi-tools' `hdmi-rehandshake` verbatim: `tvservice -e` powers
     the output off and on, which leaves the framebuffer needing a poke. NOTE it has only
     ever run as a boot-time oneshot, *before* the player starts — whether a live mpv
     re-attaches to the fresh link is hardware, and is what ② settles on a projector.
+
+    The mode is then recorded (`record_mode`, `why` says what chose it), so a display that
+    leaves and comes back gets this mode from hdmi-rehandshake, not config.txt's.
     """
     if _tvservice('-e', '%s %d %s' % (group, mode, signal)) is None:
         return False
+    record_mode(mode, group, signal, why)
     for depth in ('8', '32'):
         fbset = shutil.which('fbset')
         if not fbset:
