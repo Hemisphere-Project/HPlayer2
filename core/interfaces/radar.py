@@ -25,7 +25,13 @@ class RadarInterface(SerialBase):
         'radar-leave-ms':  1500,    # emptiness must hold this long to fire leave
     }
 
-    def __init__(self, hplayer, filter="USB JTAG|303a:1001|CP210|USB Single Serial"):
+    # The production box is an ESP32-C3 on its native USB-Serial-JTAG (extra/arduino/radar_ld2450):
+    # that, and nothing else. The first filter also took any CP210x and CH343 bridge, so a radar
+    # player grabbed a Nowde 3 serial node (CH343) — or any board a later show plugs in (hplayer2#t-110).
+    # A box built on another board names its bridge in the 'radar-filter' setting.
+    PROD_FILTER = "USB JTAG|303a:1001"
+
+    def __init__(self, hplayer, filter=PROD_FILTER):
         super().__init__(hplayer, "Radar", filter)
         # seed persistent, http2-editable tunables (must exist before settings.load())
         for k, v in self.DEFAULTS.items():

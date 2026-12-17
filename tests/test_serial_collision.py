@@ -371,3 +371,16 @@ def test_silent_device_is_excluded_until_it_leaves_the_bus(bus, monkeypatch):
         b.devices[remote.port] = remote
         assert wait_for(lambda: host_lines(remote))
     assert host_lines(silent) == []
+
+
+#
+# radar's production filter: the C3 box's own USB, never a generic bridge (hplayer2#t-110)
+#
+
+def test_the_radar_takes_only_the_c3_native_usb():
+    import re
+    f = re.compile(RadarInterface.PROD_FILTER, re.I)                  # as serial's list_ports.grep reads it
+    assert f.search('USB JTAG/serial debug unit') and f.search('USB VID:PID=303A:1001 SER=34:85:18')
+    for other in ('CP2102 USB to UART Bridge Controller', 'USB Single Serial',     # a Nowde 3 node (CH343)
+                  'USB VID:PID=10C4:EA60', 'USB VID:PID=1A86:55D3', 'FT232R USB UART'):
+        assert not f.search(other), other
