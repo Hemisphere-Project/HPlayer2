@@ -3,8 +3,8 @@
 > **v5, 17/12/2026** — v5 (2e relecture de Thomas) : une seule page web, la configuration s'ouvre
 > par **Settings** ; voyants ; réglages notés **cadre › réglage** = valeur ; cadence automatique
 > (`auto-refresh` actif par défaut) ; ligne https mise à jour (le lecteur répond aussi en https,
-> certificat maison). Ces deux derniers points décrivent l'image 7.5.1 (HPlayer2 tag
-> `rastaos-7.5.1`, `3225f82` + `330116c`), pas encore sur master. v4 : suppression des médias
+> certificat maison). Ces deux derniers points : HPlayer2 tag `rastaos-7.5.1` (`3225f82` +
+> `330116c`), fusionné dans master le 17/12 (`95adf94`). v4 : suppression des médias
 > depuis la page, plus d'options `/boot`. Sources : HPlayer2 `rastaos-7.5.1` (profil `biennale`,
 > `core/interfaces/http2`, `core/engine/hdmi.py`), Pi-tools `2026` (webconf NAME, SYNC).
 > Ce cartouche disparaît du PDF.

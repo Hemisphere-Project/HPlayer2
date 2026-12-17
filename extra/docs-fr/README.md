@@ -5,8 +5,9 @@ Two documents for the people who run the players, not for developers:
 - `fiche-operateur.md` — the operator sheet, **one A4 page**, web interface only: plug, connect,
   manage media, settings, recommendations, troubleshooting. The `/boot/hplayer2.conf` switches
   live in the technical reference: an operator never edits the card.
-- `documentation-technique.md` — the technical reference for a technical coordinator: hardware,
-  software, a player's role, playback, HDMI, network, sync, audio, logs, resetting a card.
+- `documentation-technique.md` — the technical reference for a technical coordinator: « En bref »,
+  then what an installation needs (identify, media, solo or sync, HDMI, network and access, sound
+  and schedule, system, reset), then an appendix with the details and the ssh commands.
 
 The Markdown here is the source. The PDFs are build output and never committed.
 
