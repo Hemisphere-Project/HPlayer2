@@ -197,6 +197,46 @@ def card(tmp_path, monkeypatch):
     return _boot
 
 
+# --- a fresh card: no conf, no marker -> the whole card loops, like profiles/default.py ---------
+
+def test_a_fresh_card_plays_every_media_numbered_or_not(card, capsys):
+    c = card(['2_main.mp4', '1_intro.mp4', '4MONTHS_1080p25.mp4', 'clip.mp4', 'sub/3_x.mp4', '0_mire.mp4'])
+
+    assert c.names(c.hplayer.playlist.export()) == ['media/1_intro.mp4', 'media/2_main.mp4',
+                                                     'media/4MONTHS_1080p25.mp4', 'media/clip.mp4',
+                                                     'media/sub/3_x.mp4']
+    assert c.names(c.played) == ['media/1_intro.mp4']
+    assert c.hplayer.settings.get('loop') == 2 and c.hplayer.settings.get('volume') == 100
+    for _ in range(5):                                                    # the set ends -> wraps
+        c.hplayer.playlist.onMediaEnd()
+    assert c.names(c.played)[-1] == 'media/1_intro.mp4' and len(c.played) == 6
+    assert c.ns['SYNC'] is False and c.ns['RADAR'] is False
+    assert sorted(c.stubs) == ['audiohub', 'http2', 'nowde', 'schedule']
+    out = capsys.readouterr().out
+    assert 'SYNC_MASTER!' not in out
+    leftout = [line for line in out.splitlines() if 'left out' in line]
+    assert leftout and all(line.endswith("['0_mire.mp4']") for line in leftout)    # the mire alone
+
+
+def test_a_usb_key_plays_beside_the_card_but_never_its_trash(card):
+    c = card([])
+    c.write('show.mp4', 'usb')
+    c.write('.Trashes/501/deleted.mp4', 'usb')
+    c.write('System Volume Information/x.mp4', 'usb')
+    c.write('clip.mp4')
+    c.hplayer.files.refresh()
+
+    assert c.names(c.hplayer.playlist.export()) == ['media/clip.mp4', 'usb/show.mp4']
+
+
+def test_a_single_file_card_loops_it(card):
+    c = card(['clip.mp4'])
+
+    c.hplayer.playlist.onMediaEnd()
+
+    assert c.names(c.played) == ['media/clip.mp4', 'media/clip.mp4']
+
+
 # --- a sync role with no usable interface plays SOLO (T7) --------------------------------------
 
 def test_a_master_marker_without_its_dongle_plays_solo(card, capsys):
@@ -368,3 +408,23 @@ def test_the_conf_turns_radar_and_dmx_on(card):
 
     assert 'radar' in c.stubs and 'dmx' in c.stubs
     assert c.hplayer.interface('radar') is c.ns['radar']
+
+
+def test_radar_on_a_presence_plays_the_first_oneshot_piece_once(card):
+    c = card(['oneshot/2_b.mp4', 'oneshot/1_a.mp4'], conf='[interfaces]\nradar = yes\n')
+    assert c.played == []                                                 # silent until someone comes
+
+    c.hplayer.emit('radar.enter')
+
+    assert c.names(c.played) == ['media/oneshot/1_a.mp4']
+    assert c.hplayer.settings.get('loop') == -1                           # play-out, once
+
+
+def test_radar_on_an_upload_into_oneshot_does_not_restart_the_loop(card):
+    c = card(['ambient.mp4', 'oneshot/1_a.mp4'], conf='[interfaces]\nradar = yes\n')
+    n = len(c.played)
+
+    c.write('oneshot/2_b.mp4')
+    c.hplayer.files.refresh()
+
+    assert len(c.played) == n and c.names(c.hplayer.playlist.export()) == ['media/ambient.mp4']
