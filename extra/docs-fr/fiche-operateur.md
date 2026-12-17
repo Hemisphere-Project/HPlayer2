@@ -1,6 +1,7 @@
 # Lecteur HPlayer2 (RastaOS 7.5.1) — fiche opérateur
 
-> **v2, 17/12/2026** — source de la page A4 (PDF, `render.py`). Sources : HPlayer2
+> **v3, 17/12/2026** — v3 : QR code vers `http://10.0.0.1/` (§2), ligne « navigateur en https »
+> (§7). Source de la page A4 (PDF, `render.py`). Sources : HPlayer2
 > `master@4ad8c88` (profil `biennale`, `extra/boot/`, note de réutilisation 7.5.1), Pi-tools
 > `2026@6355810`, Runbooks `rastaos-roles`, knowledge `rpi/rpi3bplus-decode-ceiling-and-mpv-triage`.
 > Ce cartouche disparaît du PDF.
@@ -16,8 +17,11 @@
 
 ## 2. Se connecter
 
+![http://10.0.0.1/](qr:http://10.0.0.1/)
+
 - Chaque lecteur émet **son propre Wi-Fi** : nom = nom du lecteur (`player-NNN`), 5 GHz. Le mot de
-  passe est fourni à part, jamais écrit ici.
+  passe est fourni à part, jamais écrit ici. Connecté, **scanner le QR code** : il ouvre la page
+  du lecteur.
 - **Médias, lecture, volume, planning** : `http://10.0.0.1` · **Nom, réseau, synchro** (webconf) :
   `http://10.0.0.1:4038`. Par câble : mêmes pages, à l'adresse donnée par le routeur.
 
@@ -80,6 +84,7 @@ gagne (§7).
 | Écran noir ou « mode non pris en charge » | Éteindre / rallumer l'écran (renégociation en ~1 min) ; sinon redémarrer le lecteur. |
 | La mire joue au lieu du film | Le film est-il dans un dossier caché, ou ailleurs que sur la carte / la clé ? |
 | Écran noir, lecteur joignable | Médias présents ? Planning fermé ? Horloge (RTC) juste ? |
+| Page `10.0.0.1` injoignable, le navigateur a mis `https://` | Le lecteur ne sert que `http` : taper `http://10.0.0.1` en entier, ou toucher « Continuer vers le site » si le navigateur le propose. |
 | Pas de son | Jack toujours actif ; HDMI peut-être coupé (réglage audio) ; carte USB rebranchée ? |
 | Esclave non synchronisé | Même canal ? Un seul maître ? Clé Wi-Fi en place ? Sans elle, il joue seul. |
 | Réglage de `/boot` sans effet | L'interface web a déjà enregistré : arrêter le lecteur, effacer `/data/hplayer2-biennale.cfg`, redémarrer. |

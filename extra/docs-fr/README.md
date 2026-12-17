@@ -26,3 +26,7 @@ Python 3 (stdlib only) and a Chromium-family browser to print: `chrome-headless-
   when the sheet runs over.
 - Markdown subset: `#`–`###` headings, `-` lists (two-space nesting), `|` tables, fenced code,
   `**bold**`, `*italic*`, `` `code` ``. Anything else prints as plain text.
+- A line `![caption](qr:<url>)` prints a QR code of `<url>`, floated right, caption under it.
+  `render.py` encodes it itself (byte mode, versions 1–6), so the URL is exactly what is written:
+  the operator sheet's says `http://`, because a phone that forces HTTPS turns a typed bare
+  `10.0.0.1` into `https://`, and the player serves http only.

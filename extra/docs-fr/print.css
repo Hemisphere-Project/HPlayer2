@@ -10,3 +10,6 @@ pre { font-family: "DejaVu Sans Mono", monospace; font-size: 7.6pt; background: 
 table { border-collapse: collapse; width: 100%; margin: 2pt 0; }
 th, td { border: 0.5pt solid #999; padding: 1.5pt 3pt; text-align: left; vertical-align: top; }
 th { background: #e6e6e6; }
+figure.qr { float: right; margin: 0 0 1pt 6pt; text-align: center; }
+figure.qr svg { display: block; width: 19mm; height: 19mm; margin: 0 auto; }
+figure.qr figcaption { font-family: "DejaVu Sans Mono", monospace; font-size: 6pt; white-space: nowrap; }
