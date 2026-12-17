@@ -216,6 +216,16 @@ def doPlay(media, debounce=0):
 	else:
 		hplayer.playlist.play(media)
 
+# The loop's list as it last started (hplayer2#t-058): a change in the media folders restarts the
+# show only when it changes what the loop plays.
+_loopList = None
+
+def start_loop():
+	global _loopList
+	pattern = default_pattern()
+	_loopList = hplayer.files.listFiles(pattern)
+	doPlay(pattern)
+
 # SYNC_MASTER INIT: let slaves join zyre before the first broadcast
 @hplayer.on('app-run')
 def sync_init(ev, *args):
@@ -224,7 +234,6 @@ def sync_init(ev, *args):
 
 # DEFAULT File
 @hplayer.on('app-run')
-@hplayer.on('files.filelist-updated')
 @hplayer.on('playlist.end')
 def play0(ev, *args):
 	global _gapTimer
@@ -247,12 +256,12 @@ def play0(ev, *args):
 		else:
 			player.stop()
 		print('loop-gap: end of set, black for %.1f s' % gap)
-		_gapTimer = threading.Timer(gap, lambda: doPlay(default_pattern()))
+		_gapTimer = threading.Timer(gap, start_loop)
 		_gapTimer.daemon = True
 		_gapTimer.start()
 	else:
 		gap_cancel()
-		doPlay(default_pattern())
+		start_loop()
 	# playlist loop flag: seamless (2) for a WALL/solo set with no gap — a WALL slave starts
 	# there too and the wallclock mirrors the master's mode live; 0 = end -> playlist.end ->
 	# play0 (the 2024 sync trigger, and the gap)
@@ -265,12 +274,30 @@ def play0(ev, *args):
 	else:
 		hplayer.settings.set('loop', 0)
 
+# MEDIA CHANGED: an upload, a USB key, a DMX conduite saved next to its media — the folder watcher
+# refreshes the list on any change. Until 7.5.1 each one replayed the show from file 1, and on a
+# master the whole group with it. Now, as in profiles/default.py, new media never interrupt what
+# plays unless they change it: the loop starts when the card is idle with nothing loaded, and
+# restarts when the list it plays changed. A stopped-by-hand player stays stopped.
+@hplayer.on('files.filelist-updated')
+def media_changed(ev, *args):
+	if not hplayer.appRunning:
+		return                               # the folder watcher during boot: app-run starts the loop
+	if nowde_slave() or not schedule_open_now() or (SYNC and not SYNC_MASTER):
+		return                               # play0's rules: a slave is started by its master
+	now = hplayer.files.listFiles(default_pattern())
+	changed = now != _loopList
+	idle = not player.isPlaying() and hplayer.playlist.size() == 0
+	if (idle and now) or (changed and player.isPlaying()):
+		print('[biennale]  media changed: %s loop of %d media' % ('restarting the' if changed else 'starting the', len(now)))
+		play0(ev)
+
 # SYNC_MASTER INIT PART 2
 @hplayer.on('app-run')
 def sync_init2(ev, *args):
 	if SYNC_MASTER:
 		time.sleep(1)
-		doPlay(default_pattern())
+		start_loop()
 
 
 # WALL: seamless loop + drifter arming + late-boot self-start
@@ -468,7 +495,7 @@ def radar_trigger(ev, *args):
 def schedule_open(ev, *args):
 	if nowde_slave():
 		return
-	doPlay(default_pattern())                 # resume default content when the window opens
+	start_loop()                              # resume default content when the window opens
 
 @hplayer.on('schedule.close')
 def schedule_close(ev, *args):
@@ -554,7 +581,7 @@ if nowde:
 			if not schedule_open_now():
 				return                       # outside the window: schedule.open will start it
 			if not player.isPlaying():
-				doPlay(default_pattern())    # the role arrived after app-run: same start as boot
+				start_loop()                 # the role arrived after app-run: same start as boot
 		elif args[0] == 'slave':
 			# from here on the master's CC#100 drives this player: drop what boot started
 			# (the role lands ~2 s after app-run), the master's state follows within 1 s.

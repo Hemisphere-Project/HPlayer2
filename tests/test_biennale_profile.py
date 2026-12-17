@@ -8,7 +8,7 @@ profiles/default.py does; every Biennale behaviour (sync role, radar one-shots, 
 The real profile file runs on the real HPlayer2 (Settings, Playlist, FileManager). The card's /data
 and /boot are tmp folders, the player a stub that records what it was told to play, every interface
 a stub that records what it was told to emit (a zyre broadcast, with no node up, is an emit on the
-zyre interface), and run() is the boot's last two steps. The folder watcher is stopped: a test calls
+zyre interface, which runs the engine's own play/stop locally), and run() is the boot's last two steps. The folder watcher is stopped: a test calls
 files.refresh() itself, which is what the watcher runs ~0.5 s after a change.
 """
 import copy
@@ -71,6 +71,7 @@ class StubIface:
         self.compensate = True
         self.drifter = None
         self.emitted = []
+        self.local = None                # zyre: what the engine runs locally for an emitted event
 
     def listeners(self, ev):
         return []
@@ -83,6 +84,8 @@ class StubIface:
 
     def emit(self, *a):
         self.emitted.append(a)
+        if self.local:
+            self.local(*a)
 
     def isMaster(self):
         return False
@@ -141,7 +144,7 @@ def card(tmp_path, monkeypatch):
             z = self.stubs.get('zyre')
             return [e for e in (z.emitted if z else []) if e[0] == event]
 
-    def _boot(media=(), conf=None, markers=(), ifaces=()):
+    def _boot(media=(), conf=None, markers=(), ifaces=(), before_run=None):
         c = Card()
         if conf is not None:
             (boot / 'hplayer2.conf').write_text(conf)
@@ -169,11 +172,16 @@ def card(tmp_path, monkeypatch):
                     for kk, vv in cls.DEFAULTS.items():
                         hp.settings._settings.setdefault(kk, vv)
                 stubs[name] = StubIface(name, (a, k))
+                if name == 'zyre':
+                    stubs[name].local = lambda ev, *a: (hp.playlist.play(a[0]) if ev == 'play' else
+                                                        player.stop() if ev == 'stop' else None)
                 return stubs[name]
             hp.addInterface = addInterface
             hp.interface = lambda name: stubs.get(name)
 
             def run():                                                  # settings.load(), then app-run
+                if before_run:
+                    before_run(hp)
                 hp.settings.load()
                 hp.appRunning = True
                 hp.emit('app-run')
@@ -213,11 +221,87 @@ def test_a_marker_with_its_dongle_still_syncs(card):
     c = card(['clip.mp4'], markers=['wlan0-sync-AP.nmconnection'], ifaces={'wlan0'})
 
     assert c.ns['SYNC_MASTER'] is True and c.stubs['zyre'].args[0] == ('wlan0',)
-    assert c.played == []                                                 # the master broadcasts ...
-    assert c.broadcasts('play')                                           # ... the play
+    assert c.broadcasts('play')                                           # the group plays ...
+    assert c.names(c.played)[-1] == 'media/clip.mp4'                      # ... this player first
 
 
 def test_a_wired_master_is_never_turned_solo(card):
     c = card(['clip.mp4'], markers=['eth0-sync-AP.nmconnection'])        # eth0 taken as there
 
     assert c.ns['SYNC_MASTER'] is True and c.stubs['zyre'].args[0] == ('eth0',)
+
+
+# --- a change in the media folders restarts the show only when it changes the loop (T2) ---------
+
+def test_a_dmx_conduite_saved_while_playing_does_not_restart(card):
+    c = card(['clip.mp4'])
+    n = len(c.played)
+
+    c.write('clip.dmx')                                                   # what http2.dmx-save writes
+    c.hplayer.files.refresh()                                             # what the watcher runs
+
+    assert len(c.played) == n and c.player.isPlaying()
+
+
+def test_an_upload_in_progress_or_a_non_media_file_does_not_restart(card):
+    c = card(['clip.mp4'])
+    n = len(c.played)
+
+    c.write('.new.mp4.part')                                              # http2's upload staging
+    c.hplayer.files.refresh()
+    c.write('notes.txt')
+    c.hplayer.files.refresh()
+
+    assert len(c.played) == n
+
+
+def test_new_media_restart_the_loop_with_them(card, capsys):
+    c = card(['b.mp4'])
+
+    c.write('a.mp4')                                                      # the upload lands
+    c.hplayer.files.refresh()
+
+    assert c.names(c.hplayer.playlist.export()) == ['media/a.mp4', 'media/b.mp4']
+    assert c.names(c.played) == ['media/b.mp4', 'media/a.mp4']
+    assert 'media changed: restarting the loop of 2 media' in capsys.readouterr().out
+
+
+def test_a_card_with_no_media_starts_when_media_arrive(card):
+    c = card([])
+    assert c.played == []
+
+    c.write('clip.mp4')
+    c.hplayer.files.refresh()
+
+    assert c.names(c.played) == ['media/clip.mp4']
+
+
+def test_a_player_stopped_by_hand_stays_stopped(card):
+    c = card(['clip.mp4'])
+    c.player.stop()                                                       # the web page's stop
+
+    c.write('new.mp4')
+    c.hplayer.files.refresh()
+
+    assert len(c.played) == 1
+
+
+def test_a_media_event_during_boot_plays_nothing_before_app_run(card):
+    seen = []
+    c = card(['clip.mp4'], before_run=lambda hp: (hp.files.refresh(), seen.append(hp.playlist.export())))
+
+    assert seen == [[]]
+    assert len(c.played) == 1                                             # app-run's play, once
+
+
+def test_a_master_does_not_restart_its_group_on_a_dmx_save(card):
+    c = card(['clip.mp4'], markers=['eth0-sync-AP.nmconnection'])
+    n = len(c.broadcasts('play'))
+
+    c.write('clip.dmx')
+    c.hplayer.files.refresh()
+    assert len(c.broadcasts('play')) == n                                 # the slaves never hear of it
+
+    c.write('more.mp4')
+    c.hplayer.files.refresh()
+    assert len(c.broadcasts('play')) == n + 1                             # a new media does restart them
