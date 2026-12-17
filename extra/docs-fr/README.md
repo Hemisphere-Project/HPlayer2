@@ -1,0 +1,28 @@
+# docs-fr — French player documents (RastaOS 7.5.1)
+
+Two documents for the people who run the players, not for developers:
+
+- `fiche-operateur.md` — the operator sheet, **one A4 page**: plug, connect, upload media,
+  settings, `/boot/hplayer2.conf` switches, recommendations, troubleshooting.
+- `documentation-technique.md` — the technical reference for a technical coordinator: hardware,
+  software, a player's role, playback, HDMI, network, sync, audio, logs, resetting a card.
+
+The Markdown here is the source. The PDFs are build output and never committed.
+
+## Render
+
+```sh
+python3 extra/docs-fr/render.py                       # both -> extra/docs-fr/build/*.pdf
+python3 extra/docs-fr/render.py fiche-operateur.md    # one document
+python3 extra/docs-fr/render.py --html                # HTML only, no browser
+```
+
+Python 3 (stdlib only) and a Chromium-family browser to print: `chrome-headless-shell`,
+`chromium` or `google-chrome` on the PATH, else Playwright's under `~/.cache/ms-playwright/`;
+`CHROME=/path/to/binary` picks one. Layout is `print.css` (A4, 8.6 pt).
+
+- Each document's opening blockquote is its source cartouche: it stays out of the PDF.
+- The operator sheet must hold one page: the script prints each PDF's page count and exits 1
+  when the sheet runs over.
+- Markdown subset: `#`–`###` headings, `-` lists (two-space nesting), `|` tables, fenced code,
+  `**bold**`, `*italic*`, `` `code` ``. Anything else prints as plain text.
