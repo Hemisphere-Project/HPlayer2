@@ -334,8 +334,9 @@ if WALL:
 		# drifter sees a playing master clock but a stopped player, and
 		# calls this hook: self-start the pattern, then chase-lock.
 		def wall_selfstart():
-			print('wallclock: master is playing, self-starting', default_pattern())
-			hplayer.playlist.play(default_pattern())
+			pattern = default_pattern()
+			print('wallclock: master is playing, self-starting', pattern)
+			hplayer.playlist.play(pattern)
 		hplayer.interface('wallclock').drifter.onStalled = wall_selfstart
 
 
@@ -573,7 +574,8 @@ dmx = hplayer.addInterface('dmx') if BOOTCONF.interface('dmx', False) else None
 # In a Millumin show the interface is added with mode='slave' -- a Pi must never drive a
 # Millumin mesh, whatever its node says (auto would follow a node that turned master).
 # Content contract: zero-padded numeric prefixes on every unit (01_xxx.mp4 on the master and
-# the slaves), same index = same cue, same duration if the master loops a single file seamlessly. Distinct from the wifi wall (wallclock).
+# the slaves), same index = same cue, same duration if the master loops a single file
+# seamlessly. Distinct from the wifi wall (wallclock).
 # /boot/hplayer2.conf [interfaces] nowde = no leaves it out (hplayer2#t-101; default: loaded).
 # [nowde] link / serial: how it reaches its node -- USB-MIDI (default) or the node's tty (hplayer2#t-105).
 nowde = hplayer.addInterface('nowde', player, link=BOOTCONF.nowde_link(), serial=BOOTCONF.nowde_serial()) \
