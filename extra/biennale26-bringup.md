@@ -4,6 +4,29 @@ Applies to 2024-parc players (read-only rootfs, `rw`/`ro` helpers, code in
 `/opt/HPlayer2`, media in `/data/media`, http2 on :80). Order matters:
 **inventory before touching, regression before feature, solo before trio.**
 
+## A 7.5.1 card reused elsewhere (the Biennale golden, 2026-12-17)
+
+The players go to storage and come back in other installations. On the 7.5.1 golden the
+biennale profile behaves like `profiles/default.py` until `/boot` says otherwise:
+
+- **No conf, no marker** = SOLO: every media of `/data/media` and `/data/usb` loops, sorted by
+  path. The image's `0_mire.mp4` plays only while nothing else is there. An upload restarts the
+  loop only when it adds or removes a media; a DMX conduite or any other file never does. Web
+  page on **:80**, no playlist controls: what is on the card is the show.
+- **Switched on by `/boot`**: a sync role (`/boot/wifi/<iface>-sync-AP|STA` marker, or
+  `[sync] role`; a role whose interface is missing plays SOLO with a `!!!` journal line),
+  radar one-shots (`[interfaces] radar = yes`, pieces in `oneshot/`), DMX
+  (`[interfaces] dmx = yes`). Nowde stays loaded (idle with no node). Examples:
+  `extra/boot/hplayer2-biennale-{solo,master,slave,wlan0-master,wlan0-slave}.conf`.
+- **Profile by one file**: with the starter on `hplayer2@auto`, `/boot/hplayer2.conf`
+  `[player] profile = biennale` picks this profile; `profile = default` re-roles the card.
+  With `hplayer2@biennale` the conf's `profile` is ignored.
+- **Reset a card to `/boot`**: stop the player, delete `/data/hplayer2-biennale.cfg`, start it.
+  The profile saves that file at its first boot; from then on it wins over the `[schedule]`
+  window seeds and keeps the volume and everything set from the web page.
+- **Schedule** is loaded and off; gating needs a set RTC and the right timezone (no RTC =
+  never closes, by design).
+
 ## Fleet convergence method (decided 2026-07-15)
 
 The mission's mass method is **reflash a golden image**, NOT in-place upgrade.

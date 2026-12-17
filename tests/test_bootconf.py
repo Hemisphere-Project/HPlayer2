@@ -291,7 +291,8 @@ def example(name):
 def test_every_example_parses_clean_and_names_a_real_profile():
     names = sorted(f for f in os.listdir(EXAMPLES) if f.endswith('.conf'))
     assert names == ['hplayer2-anna.conf', 'hplayer2-biennale-master.conf',
-                     'hplayer2-biennale-slave.conf', 'hplayer2-biennale-wlan0-master.conf',
+                     'hplayer2-biennale-slave.conf', 'hplayer2-biennale-solo.conf',
+                     'hplayer2-biennale-wlan0-master.conf',
                      'hplayer2-biennale-wlan0-slave.conf', 'hplayer2-kxkm.conf']
     for f in names:
         c = example(f[len('hplayer2-'):-len('.conf')])
@@ -320,6 +321,18 @@ def test_biennale_wlan0_examples_ride_the_dongle_never_wint(tmp_path, side):
     assert bootconf.resolve_sync(c, ('master', 'slave'), str(tmp_path),
                                  lambda i: i == 'wint', biennale) == (None, side)
     assert c.wall_sync(False) is True and c.interface('radar', False) is False
+    assert c.errors == []
+
+
+def test_biennale_solo_example_picks_the_profile_and_changes_nothing_else(tmp_path):
+    c = example('biennale-solo')
+    assert bootconf.pick_profile('auto', c) == 'biennale'
+    assert bootconf.resolve_sync(c, ('master', 'slave'), str(tmp_path), lambda i: True, ('wlan0', 'wlan1')) == (None, None)
+    (tmp_path / 'wlan0-sync-STA.nmconnection').write_text('')
+    assert bootconf.resolve_sync(c, ('master', 'slave'), str(tmp_path), lambda i: True, ('wlan0', 'wlan1')) == ('wlan0', 'slave')
+    assert c.schedule(True) is True and c.schedule_seeds() == {}
+    assert c.interface('nowde', True) is True
+    assert c.interface('radar', False) is False and c.interface('dmx', False) is False
     assert c.errors == []
 
 

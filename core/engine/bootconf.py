@@ -43,6 +43,8 @@ Switches decide at every boot: `enabled = no` or `teleco2 = no` is never overrid
 The window keys are SEEDS: they fill Settings before the saved cfg is loaded, so they
 set up a card with no /data/hplayer2-<profile>.cfg, and once the web UI (or any save)
 has written that file, the file wins — /boot sets a card up, the web UI tunes it.
+biennale saves it at its first boot: to re-seed a card from /boot, stop the player and
+delete the file.
 
 A profile states what it can run: a switch turned on for something it has no code for
 is reported and stays off (see `interface()` and `schedule()`).
