@@ -104,6 +104,19 @@ BOOTCONF = bootconf.load()
 RADAR = BOOTCONF.interface('radar', False)    # proximity one-shots: opt-in (see RADAR below)
 PLAY_PATTERN = LOOP_BUT_ONESHOTS if RADAR else LOOP_ALL
 SYNC_IFACE, SYNC_ROLE = bootconf.resolve_sync(BOOTCONF, roles=('master', 'slave'))
+
+def sync_iface_usable(iface):
+	# eth0 is taken as there (every Pi has one, bootconf's rule): a wired wall never goes SOLO
+	# on a boot race with its USB LAN chip. Any other name must exist on this Pi.
+	return bool(iface) and (iface == 'eth0' or network.has_interface(iface))
+
+# A role whose interface is missing (a wlan0 marker with no dongle, `iface = none`, a named iface
+# this Pi lacks) used to make a black player: SYNC on, no zyre, every play a broadcast to nobody
+# and the web buttons rebound to the same void. It plays SOLO instead, and says so once.
+if SYNC_ROLE and not sync_iface_usable(SYNC_IFACE):
+	print('[biennale]  !!! sync role %s but no usable sync interface (%s): playing SOLO'
+	      % (SYNC_ROLE.upper(), SYNC_IFACE or 'none found'))
+	SYNC_IFACE, SYNC_ROLE = None, None
 SYNC = SYNC_ROLE is not None
 SYNC_MASTER = SYNC_ROLE == 'master'
 
