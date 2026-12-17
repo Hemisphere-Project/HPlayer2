@@ -7,6 +7,14 @@ import re
 import pathlib
 from ..module import Module
 
+# Folders a media walk never enters: hidden ones (a USB key's .Trashes, .Spotlight-V100, .fseventsd)
+# and the ones Windows leaves on a key. What they hold is deleted or not a show — on a card that
+# loops every media they joined the loop (biennale audit T4, 2026-12-17).
+SKIP_DIRS = ('system volume information', '$recycle.bin', 'recycler')
+
+def skipped_dir(name):
+    return name.startswith('.') or name.lower() in SKIP_DIRS
+
 class FileManager(Module):
     def __init__(self, hplayer):
         super().__init__(hplayer, 'Files', 'yellow')
@@ -109,7 +117,7 @@ class FileManager(Module):
         listDirs = []
         for path in self.root_paths:
             if len(self.listFiles(path, '')) > 0: addRoot = True
-            listDirs.extend([d for d in next(os.walk(path))[1] if not d.startswith('.') and d != "System Volume Information" ])
+            listDirs.extend([d for d in next(os.walk(path))[1] if not skipped_dir(d)])
         listDirs = sorted(list(dict.fromkeys(listDirs)))
         listDirs = [d for i,d in enumerate(listDirs) if d not in listDirs[:i]]
         if addRoot: listDirs.insert(0,'/')
@@ -262,7 +270,7 @@ class FileManager(Module):
 
             # full path directory -> add content recursively
             if entry.startswith('/') and os.path.isdir(entry):
-                dirContent = [os.path.join(entry, f) for f in os.listdir(entry) if not f.startswith('.')]
+                dirContent = [os.path.join(entry, f) for f in os.listdir(entry) if not skipped_dir(f)]
                 dirContent.sort()
                 if origin == '':  dirContent = [f for f in dirContent if os.path.isfile(f)] # prevent subfolders digging if scanning 'root' directory
                 liste.extend(self.listFiles( dirContent ))
@@ -304,7 +312,8 @@ class FileManager(Module):
                         else:
                             globlist = []
                             leftout = []
-                            for root, dirs, files in os.walk(base, topdown=False):
+                            for root, dirs, files in os.walk(base):
+                                dirs[:] = [d for d in dirs if not skipped_dir(d)]     # pruned: never entered
                                 for name in files:
                                     fpath = os.path.join(root, name)
                                     pattern = fullpath.replace('*','.*')
