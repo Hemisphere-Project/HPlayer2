@@ -137,6 +137,13 @@ input[type=range]::-webkit-slider-runnable-track {
 /* brightness/contrast sliders: profile-gated, shown only when conf.brightness is true (hplayer2#t-042) */
 .brightness-element { display: none; }
 .surface-element { display: none; }
+/* Reset Player: shown where the player has Pi-tools' player-reset (hplayer2#t-120) */
+.reset-element { display: none; }
+#reset_list li { display: flex; align-items: baseline; margin-bottom: .4rem; overflow-wrap: anywhere; }
+#reset_list .badge { flex: 0 0 3.8em; margin-right: .6rem; }
+#reset_number { width: 6em; }
+#reset_msg { margin: .8rem 0 0; color: #ffc107; }
+#reset_msg:empty { display: none; }
 #surface-panel input[type="number"] { width: 6em; }
 /* collapsible adapter cards: the header is the toggle, the chevron follows the fold (hplayer2#t-042) */
 .panel-toggle { cursor: pointer; user-select: none; }

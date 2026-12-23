@@ -60,6 +60,9 @@ $(document).ready(function() {
         // Surface (LED transform) card (profile-gated, hidden by default)
         setElementSurface(conf.surface)
 
+        // Reset Player button (hidden by default: an older Pi-tools has no player-reset)
+        $('.reset-element').toggle(conf.reset === true)
+
     })
 
     // FILES LIST
@@ -426,6 +429,69 @@ $(document).ready(function() {
     restartBtn.btn.click(event => {
         var r = confirm("Restart HPlayer2 ?");
         if (r == true) socket.emit('restart');
+    });
+
+    // RESET PLAYER — back to freshly burned (hplayer2#t-120). GET /reset lists what goes and what
+    // stays, POST /reset starts it with the number typed here: the player itself refuses any other.
+    var resetBtn = new Button('#reset_btn', 'danger')
+    var resetReady = false      // the list is on screen and nothing has been started
+
+    function resetGate() {
+        $('#reset_go').prop('disabled', !(resetReady && /^[0-9]{1,3}$/.test($('#reset_number').val().trim())))
+    }
+    function resetError(xhr, unreachable) {
+        return (xhr.responseJSON && xhr.responseJSON.error) || unreachable
+    }
+
+    resetBtn.btn.click(event => {
+        resetReady = false
+        $('#reset_number').val('')
+        $('#reset_confirm').hide()
+        $('#reset_list').empty()
+        $('#reset_msg').text('Reading what this player holds…')
+        resetGate()
+        $('#resetModal').modal()
+        $.getJSON('/reset').done(function(msg) {
+            msg.items.forEach(function(it) {
+                $('<li>').append(
+                    $('<span class="badge">').addClass(it.what == 'goes' ? 'badge-danger' : 'badge-secondary').text(it.what),
+                    $('<span>').text(it.text)).appendTo('#reset_list')
+            })
+            $('#reset_msg').text('')
+            $('#reset_confirm').show()
+            resetReady = true
+            resetGate()
+        }).fail(function(xhr) {
+            $('#reset_msg').text('No reset: ' + resetError(xhr, 'the player does not answer'))
+        })
+    });
+
+    $('#reset_number').on('input', resetGate)
+        .on('keydown', function(e) { if (e.key == 'Enter') $('#reset_go').click() })
+
+    $('#reset_go').click(event => {
+        if (!resetReady) return
+        resetReady = false
+        resetGate()
+        var number = $('#reset_number').val().trim()
+        var started = 'the player reboots, then its Wi-Fi comes back as player-' + number.padStart(3, '0') + '.'
+        $('#reset_msg').text('Asking the player…')
+        $.ajax({ url: '/reset', method: 'POST', contentType: 'application/json', dataType: 'json',
+                 data: JSON.stringify({ number: number }) })
+            .done(function() {
+                $('#reset_confirm').hide()
+                $('#reset_msg').text('Reset started: ' + started)
+            })
+            .fail(function(xhr) {
+                if (xhr.status) {       // refused or not started: nothing changed, another try is fine
+                    $('#reset_msg').text('Not reset: ' + resetError(xhr, 'error ' + xhr.status)
+                        .replace(/^refused, nothing changed: /, ''))
+                    resetReady = true
+                    resetGate()
+                } else {                // the reset stops the player: its answer can be lost on the way
+                    $('#reset_msg').text('The player stopped answering. If the reset started, ' + started)
+                }
+            })
     });
 
     // VOLUME

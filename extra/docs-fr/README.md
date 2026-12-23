@@ -1,4 +1,4 @@
-# docs-fr — French player documents (RastaOS 7.5.1)
+# docs-fr — French player documents (RastaOS 7.5)
 
 Two documents for the people who run the players, not for developers:
 

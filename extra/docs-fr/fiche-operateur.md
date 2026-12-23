@@ -1,5 +1,7 @@
-# Lecteur HPlayer2 (RastaOS 7.5.1) — fiche opérateur
+# Lecteur HPlayer2 (RastaOS 7.5) — fiche opérateur
 
+> **v6, 23/12/2026** — pour l'image qui suit la 7.5.1 : numéro fixe du lecteur (Pi-tools
+> `/boot/id`), bouton **Reset Player** (hplayer2#t-120, Pi-tools `player-reset`), turbo désactivé.
 > **v5, 17/12/2026** — v5 (2e relecture de Thomas) : une seule page web, la configuration s'ouvre
 > par **Settings** ; voyants ; réglages notés **cadre › réglage** = valeur ; cadence automatique
 > (`auto-refresh` actif par défaut) ; ligne https mise à jour (le lecteur répond aussi en https,
@@ -27,6 +29,7 @@
 
 - Chaque lecteur diffuse **son propre réseau Wi-Fi**, qui porte son nom (`player-NNN`, 5 GHz). Le
   mot de passe est communiqué à part : il ne figure pas sur cette fiche.
+- **NNN = son numéro** (étiquette), fixe : renommé `Lacroix3`, il devient `Lacroix3-012`.
 - Une fois connecté à ce Wi-Fi, **scanner le QR code** : il ouvre la page du lecteur,
   `http://10.0.0.1`. Le bouton **Settings**, en bas de la page, ouvre la configuration.
 - Par câble réseau : la même page, à l'adresse que le routeur a attribuée au lecteur.
@@ -41,7 +44,7 @@
   corbeille Windows ignorés. Ajouter, supprimer ou renommer un média relance la boucle au début.
 - `0_mire.mp4` (image de test) ne passe que s'il n'y a **aucun autre média** : on peut la laisser.
 - **Format conseillé** : MP4 en **H.264**, **1080p au maximum** (au-delà, la lecture décroche),
-  environ 10 Mb/s.
+  environ 10 Mb/s. Turbo désactivé.
 
 ## 4. Réglages
 
@@ -62,11 +65,14 @@ Sur la page du lecteur (**cadre** › **réglage** = valeurs) :
 Dans **Settings** (un changement s'applique à **Save**) :
 
 - **NAME**
-  - **Name** = nom du lecteur et de son Wi-Fi (effet au redémarrage).
+  - **Name** = nom du lecteur et de son Wi-Fi, numéro ajouté (effet au redémarrage).
 - **SYNC** (à Save, le lecteur redémarre dans son nouveau rôle)
   - **SYNC mode** = `disable` : seul · `slave` : esclave · `master` : maître. **Un seul maître par groupe.**
   - **SYNC interface** = `eth0` (câble réseau) · `wlan0` (clé Wi-Fi USB).
   - **SYNC channel** = un numéro, le même pour tout le groupe.
+
+- **Reset Player** (bas de la page) = **remis à neuf**, sans retour : médias (sauf la mire), réglages,
+  synchro et nom effacés. Il demande le **numéro du lecteur**. Pas de bouton : image 7.5.1 ou avant.
 
 ## 5. Conseils
 
@@ -86,4 +92,4 @@ Dans **Settings** (un changement s'applique à **Save**) :
 | Avertissement de sécurité, adresse en `https://` | Le lecteur répond aussi en https (certificat maison) : « Paramètres avancés » puis « Continuer vers le site », ou taper `http://10.0.0.1`. En https, **Settings** donne un lien. |
 | Pas de son | Le jack sort toujours le son ; les badges Jack, HDMI, USB en haut de page montrent les sorties actives. HDMI muet : coupé par le technicien ? Carte son USB : la rebrancher. |
 | Un esclave n'est pas synchronisé | Même canal que le maître ? Un seul maître ? Clé Wi-Fi USB en place ? Sans maître ni clé, il joue seul. |
-| Rien ne marche | Faire reflasher la carte avec l'image de référence. |
+| Rien ne marche | **Reset Player** (§4), sinon faire reflasher la carte avec l'image de référence. |

@@ -26,7 +26,7 @@
     <script type="text/javascript" src="/res/jquery.dm-uploader.min.js"></script>
     <script type="text/javascript" src="/res/uploader-profile.js"></script>
 
-    <link rel="stylesheet" href="/style.css?8">
+    <link rel="stylesheet" href="/style.css?9">
     <script type="text/javascript" src="/script.js"></script>
 </head>
 
@@ -431,6 +431,32 @@
             </div>
 
 
+            <!-- Reset Player — back to freshly burned (hplayer2#t-120). The list comes from Pi-tools'
+                 player-reset; the player's own number, typed, is the confirmation. -->
+            <div class="modal fade" id="resetModal" tabindex="-1" role="dialog">
+                <div class="modal-dialog modal-dialog-centered" role="document">
+                    <div class="modal-content text-white bg-dark">
+                        <div class="modal-header">Reset Player
+                            <button type="button" class="close" data-dismiss="modal">&times;</button>
+                        </div>
+                        <div class="modal-body">
+                            <p>Puts this player back to freshly burned, then reboots it. There is no undo.</p>
+                            <ul class="list-unstyled" id="reset_list"></ul>
+                            <div id="reset_confirm">
+                                <label for="reset_number">To confirm, type this player's number (on its sticker):</label>
+                                <input type="text" id="reset_number" class="form-control" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="NNN">
+                            </div>
+                            <p id="reset_msg"></p>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                            <button type="button" class="btn btn-danger" id="reset_go" disabled>Reset Player</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+
             <!-- File item template -->
             <script type="text/html" id="files-template">
                 <li class="media">
@@ -458,6 +484,7 @@
                     <button type="button" class="btn" id="settings_btn"><i class="fa fa-cog"></i> Settings</button>
                     <button type="button" class="btn" id="restart_btn"><i class="fa fa-sync"></i> Restart</button>
                     <button type="button" class="btn" id="reboot_btn"><i class="fa fa-power-off"></i> Reboot</button>
+                    <button type="button" class="btn reset-element" id="reset_btn"><i class="fa fa-undo"></i> Reset Player</button>
                 </div>
             </div>
             <br />

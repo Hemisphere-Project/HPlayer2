@@ -1,5 +1,8 @@
-# Lecteur HPlayer2 (RastaOS 7.5.1) — documentation technique
+# Lecteur HPlayer2 (RastaOS 7.5) — documentation technique
 
+> **v6, 23/12/2026** — pour l'image qui suit la 7.5.1 : numéro fixe `/boot/id` (Pi-tools
+> `hostrename/README.md`), **Reset Player** (hplayer2#t-120) et sa commande `player-reset`, turbo
+> **désactivé** (`rastaos-roles/stamp --turbo off`).
 > **v5, 17/12/2026** — relecture de Thomas : termes techniques gardés en anglais plutôt que mal
 > traduits ; hiérarchie « l'essentiel » (§1-8) / annexe (détails, commandes ssh) ; RTC et turbo
 > **actifs** sur l'image (lu dans `config.txt` de `RastaOS-7.5.1-Biennale26.img`, partition boot) ;
@@ -22,13 +25,15 @@ Les §1 à 8 suffisent pour une installation ; l'annexe donne le détail et les 
   est alimenté.
 - **Tout se règle depuis sa page web** : `http://10.0.0.1` sur son hotspot, ou son adresse en câble.
 - **Système en lecture seule** : couper le courant n'abîme rien.
-- **En cas de doute : reflasher** l'image de référence 7.5.1 (§8).
+- **En cas de doute : reflasher** l'image de référence, ou **Reset Player** en bas de la page (§8).
 
 ## 1. Identifier un lecteur
 
 - **Nom** `player-NNN` = étiquette = hostname = SSID du hotspot ; **Settings › NAME** (au redémarrage).
+- **Numéro** : le NNN de l'étiquette, fixe, dans `/boot/id`. Il s'ajoute à la fin d'un nom qui ne le
+  porte pas : `Lacroix3` devient `Lacroix3-012`. Settings › NAME l'affiche sans le modifier.
 - **Version** : le fichier `VERSION` de la partition `boot` (lisible sur tout ordinateur) commence
-  par `7.5.1`.
+  par `7.5`. Numéro fixe, Reset Player et turbo désactivé : images d'après la 7.5.1.
 - **Alimentation** 5,1 V / 2,5 A. Voyant **rouge** éteint ou clignotant = sous-tension ; aucune
   alerte ne s'affiche à l'écran.
 - **Horloge RTC** (DS3231) : activée dans l'image, présente sur certains lecteurs ; sans elle, pas
@@ -120,15 +125,21 @@ Les §1 à 8 suffisent pour une installation ; l'annexe donne le détail et les 
   `/data/hplayer2-biennale.cfg`, ils l'emportent ensuite sur `/boot/hplayer2.conf`.
 - **Heure** : la RTC si présente ; sinon une fake-clock gardée sur `/data`, recalée par le réseau
   (`datesync`).
-- **Turbo** actif (`force_turbo=1`, `arm_boost=1`) : processeur bloqué à sa fréquence maximale, il
-  chauffe davantage. L'enlever : commenter ces deux lignes dans `config.txt`.
+- **Turbo désactivé** (`#force_turbo=1`, `#arm_boost=1` dans `config.txt`) : le processeur adapte sa
+  fréquence à la charge et chauffe moins. Le remettre : décommenter ces deux lignes. L'image 7.5.1
+  l'avait actif.
 
 ## 8. Remettre à zéro
 
-- **Préféré : reflasher** l'image 7.5.1. Un flash simple (Raspberry Pi Imager, balenaEtcher) donne
+- **Reset Player**, en bas de la page : le lecteur redevient comme fraîchement gravé. **Effacés** : les
+  médias de la carte sauf `0_mire.mp4`, les réglages de la page, les profils Wi-Fi de synchro, le nom
+  (retour à `player-NNN`) ; puis il redémarre. La fenêtre liste ce qui part et ce qui reste, et
+  demande le numéro du lecteur : tout autre numéro est refusé. **Conservés** : mot de passe du
+  hotspot, mode HDMI, `/boot/hplayer2.conf` (un rôle de synchro écrit là tient toujours).
+- **Reflasher** l'image de référence, si la page ne répond plus. Un flash simple (Raspberry Pi Imager, balenaEtcher) donne
   un lecteur nommé `player-000`, à renommer (Settings › NAME), et sans flightbox (le banc de
   gravure l'ajoute).
-- **Sans reflasher** : Settings › SYNC = `disable`, supprimer les médias (Files), remettre son nom
+- **À la main** (image 7.5.1 ou avant, sans le bouton) : Settings › SYNC = `disable`, supprimer les médias (Files), remettre son nom
   (Settings › NAME) ; pour effacer les réglages de la page, voir l'annexe.
 
 ## Annexe — détails et commandes
@@ -152,6 +163,14 @@ signalée et ignorée. Exemples : HPlayer2 `extra/boot/hplayer2-biennale-*.conf`
   `/data/hplayer2-biennale.cfg`, `systemctl start hplayer2@auto`.
 - Modifier la carte en ssh : `rw`, éditer, `ro` (compteur partagé entre sessions ; `ro -f` force
   le retour en lecture seule).
+
+### Reset Player : `player-reset`
+
+- En ssh : `player-reset` liste sans rien changer ; `player-reset 012` (le numéro du lecteur) lance le
+  reset et redémarre. Trace : `journalctl -u player-reset`. Coupé en route : le relancer.
+- **Refusé, rien n'est changé** : mauvais numéro, carte sans numéro (écrire celui de l'étiquette dans
+  `/boot/id`), aucune mire sur la carte, clé USB qui contient un profil Wi-Fi de synchro.
+- Pour garder les médias, les déplacer avant dans `/data/media.parked-<nom>` : le reset n'y touche pas.
 
 ### Synchro
 

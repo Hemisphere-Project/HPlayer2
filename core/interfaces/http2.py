@@ -2,6 +2,7 @@ from .base import BaseInterface
 import importlib
 import threading
 import os
+import re
 import time
 import shutil
 import subprocess
@@ -82,6 +83,7 @@ class Http2Interface (BaseInterface):
             'mute'      : True,
             'surface'   : None,       # LED/output transform card: None = follow the players (hasSurface)
             'brightness': None,       # brightness/contrast sliders: None = follow the players (hasBrightness)
+            'reset'     : None,       # Reset Player button: None = shown where Pi-tools has `player-reset`
             'page'      : 'full'
         }
         self.conf.update(confe)
@@ -112,11 +114,35 @@ class Http2Interface (BaseInterface):
             conf['surface'] = any(p.hasSurface() for p in self.hplayer.players())
         if conf.get('brightness') is None:
             conf['brightness'] = any(p.hasBrightness() for p in self.hplayer.players())
+        if conf.get('reset') is None:
+            conf['reset'] = shutil.which(RESET_CMD) is not None
         return conf
 
     # SEND socketio message to clients
     def send(self, event, message):
         self.emit('do-socketio', event, message)
+
+
+# --- Reset Player: back to freshly burned (hplayer2#t-120) ----------------------------------------
+# The work is Pi-tools' `player-reset` (hostrename module, pi-tools#t-091): without an argument it
+# lists what goes and what stays and changes nothing; with the card's own number it starts the reset
+# in a unit of its own, which stops this player, then reboots. Exit 0 = listed / started, 2 = refused
+# and nothing changed, 1 = could not start. An older Pi-tools has no such command: no button.
+RESET_CMD = 'player-reset'
+
+
+def _player_reset(*args):
+    """(exit code, stdout lines, last stderr line without its tag); code None = no such command."""
+    cmd = shutil.which(RESET_CMD)
+    if not cmd:
+        return None, [], 'this player has no reset command (Pi-tools too old)'
+    try:
+        r = subprocess.run([cmd, *args], stdin=subprocess.DEVNULL, capture_output=True, timeout=30,
+                           text=True, errors='replace')
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return 1, [], 'the reset command did not answer: %s' % e
+    err = (r.stderr.strip().splitlines() or [''])[-1]
+    return r.returncode, r.stdout.splitlines(), re.sub(r'^\[player-reset\]\s*', '', err)
 
 
 #
@@ -374,6 +400,31 @@ class ThreadedHTTPServer(object):
             if not dmx:
                 return jsonify({'error': 'no dmx interface on this player'}), 404
             return jsonify(dmx.snapshot())
+
+
+        # Reset Player: GET lists what the reset would take and leave, POST {"number": "012"} starts
+        # it. The number is the confirmation and `player-reset` is its judge; only digits reach the
+        # command line, so nothing typed on the page can pass for one of its options.
+        def reset_answer(code, lines, error):
+            status = {0: 200, 2: 409, None: 404}.get(code, 500)
+            items = [dict(zip(('what', 'text'), l.strip().split(': ', 1))) for l in lines
+                     if l.strip().startswith(('goes: ', 'stays: '))]
+            return jsonify({'ok': code == 0, 'items': items, 'error': error if code != 0 else None}), status
+
+        @app.route('/reset', methods=['GET'])
+        def reset_list():
+            return reset_answer(*_player_reset())
+
+        @app.route('/reset', methods=['POST'])
+        def reset_start():
+            body = request.get_json(silent=True)
+            number = str(body.get('number', '')).strip() if isinstance(body, dict) else ''
+            if not re.fullmatch('[0-9]{1,3}', number):
+                return reset_answer(2, [], "type this player's number, 1 to 3 digits")
+            code, lines, error = _player_reset(number)
+            self.http2interface.log('reset asked from the page, number', number, '->',
+                                    'started' if code == 0 else error)
+            return reset_answer(code, lines, error)
 
 
         @app.route('/<path:path>')
